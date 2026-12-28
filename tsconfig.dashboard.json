@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": [],
+    "rootDir": "src/presentation/dashboard",
+    "outDir": "dist/presentation/dashboard"
+  },
+  "include": ["src/presentation/dashboard"],
+  "exclude": []
+}

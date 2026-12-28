@@ -1,0 +1,67 @@
+{
+  "name": "mcp-agent-orchestrator",
+  "version": "0.1.0",
+  "description": "Serveur MCP local qui délègue des tâches à de vrais agents de code (OpenCode, Codex, Claude Code)",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mcp-agent-orchestrator": "dist/presentation/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "workflows",
+    "integrations",
+    "README.md",
+    "SECURITY.md",
+    "PRIVACY.md",
+    "LICENSE",
+    "server.json"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/romarich57/MCP_IA_provider.git"
+  },
+  "homepage": "https://github.com/romarich57/MCP_IA_provider#readme",
+  "bugs": "https://github.com/romarich57/MCP_IA_provider/issues",
+  "keywords": [
+    "mcp",
+    "agents",
+    "orchestration",
+    "codex",
+    "claude-code",
+    "opencode"
+  ],
+  "mcpName": "io.github.romarich57/mcp-agent-orchestrator",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.dashboard.json --noEmit",
+    "lint": "eslint . && node scripts/check-structure.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project unit --project integration",
+    "test:engines": "vitest run --project engines",
+    "test:dashboard": "playwright test",
+    "bench": "node scripts/bench.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "cross-spawn": "^8.0.0",
+    "hono": "^4.13.28",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2"
+  }
+}
