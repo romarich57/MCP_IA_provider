@@ -18,7 +18,10 @@ beforeAll(async () => {
   codexHome = isolateEngines(llm.url);
   repo = createRepo();
   services = createServices({ dataDir });
-  services.settings.update({ maxRetries: 1, providers: { ...services.settings.get().providers, codex: { executable: 'codex', skipAuthCheck: true } } });
+  services.settings.update({
+    maxRetries: 1,
+    providers: { ...services.settings.get().providers, codex: { executable: 'codex', skipAuthCheck: true } },
+  });
   await services.start();
 });
 afterAll(async () => {
@@ -77,7 +80,13 @@ describe.each(['opencode', 'codex', 'claude'])('moteur réel %s, modèle factice
   });
 
   it('signale une erreur de quota du fournisseur', async () => {
-    const { agent } = await services.agents.spawn({ profile: 'coder', provider, task: '@@http 402 insufficient_quota: quota exceeded', repoPath: repo, senderId: 'host' });
+    const { agent } = await services.agents.spawn({
+      profile: 'coder',
+      provider,
+      task: '@@http 402 insufficient_quota: quota exceeded',
+      repoPath: repo,
+      senderId: 'host',
+    });
     await expect.poll(() => services.agentStore.get(agent.id).lastError?.code, { timeout: 60_000 }).toBe('QUOTA_EXCEEDED');
     expect(services.agentStore.get(agent.id).state).toBe('WAITING_PROVIDER');
     await services.agents.cancel(agent.id);

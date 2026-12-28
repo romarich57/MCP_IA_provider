@@ -21,12 +21,20 @@ async function open(): Promise<void> {
 beforeAll(async () => {
   llm = await startFakeLlm();
   codexHome = isolateEngines(llm.url);
-  repo = createRepo({ 'README.md': '# Test\n', 'check.mjs': "import { existsSync } from 'node:fs';\nprocess.exit(existsSync('a.txt') || existsSync('b.txt') ? 0 : 1);\n" });
+  repo = createRepo({
+    'README.md': '# Test\n',
+    'check.mjs': "import { existsSync } from 'node:fs';\nprocess.exit(existsSync('a.txt') || existsSync('b.txt') ? 0 : 1);\n",
+  });
   await open();
   const { profiles, providers } = services.settings.get();
   services.settings.update({
     providers: { ...providers, codex: { executable: 'codex', skipAuthCheck: true } },
-    profiles: { ...profiles, coder: { ...profiles.coder, primary: { provider: 'opencode' } }, reviewer: { ...profiles.reviewer, primary: { provider: 'codex' } }, planner: { ...profiles.planner, primary: { provider: 'claude' } } },
+    profiles: {
+      ...profiles,
+      coder: { ...profiles.coder, primary: { provider: 'opencode' } },
+      reviewer: { ...profiles.reviewer, primary: { provider: 'codex' } },
+      planner: { ...profiles.planner, primary: { provider: 'claude' } },
+    },
   });
   services.approvals.approve(repo, TEST_COMMAND);
 });
@@ -45,7 +53,13 @@ const workflowDone = (id: string) => expect.poll(() => services.workflowStore.ge
 
 describe('orchestration avec les vrais moteurs', () => {
   it('OpenCode pose une question et attend la réponse dans le même tour', async () => {
-    const { agent } = await services.agents.spawn({ profile: 'coder', provider: 'opencode', task: '@@ask Quelle couleur ?\n@@write couleur.txt bleu', repoPath: repo, senderId: 'host' });
+    const { agent } = await services.agents.spawn({
+      profile: 'coder',
+      provider: 'opencode',
+      task: '@@ask Quelle couleur ?\n@@write couleur.txt bleu',
+      repoPath: repo,
+      senderId: 'host',
+    });
     const waiting = await settle(agent.id);
     expect(waiting.state).toBe('WAITING_INPUT');
     expect(waiting.pendingQuestion).toMatchObject({ text: 'Quelle couleur ?', options: ['Oui', 'Non'] });
@@ -57,14 +71,27 @@ describe('orchestration avec les vrais moteurs', () => {
 
   it('refuse les commandes shell non autorisées d’OpenCode et de Claude Code', async () => {
     for (const provider of ['opencode', 'claude']) {
-      const { agent } = await services.agents.spawn({ profile: 'coder', provider, task: '@@bash touch commande.txt', repoPath: repo, senderId: 'host' });
+      const { agent } = await services.agents.spawn({
+        profile: 'coder',
+        provider,
+        task: '@@bash touch commande.txt',
+        repoPath: repo,
+        senderId: 'host',
+      });
       const finished = await settle(agent.id);
       expect(existsSync(join(finished.cwd, 'commande.txt'))).toBe(false);
     }
   });
 
   it('développe avec OpenCode, relit avec Codex, corrige, puis attend l’accord de fusion', async () => {
-    const run = await services.workflows.start({ workflow: 'code-and-review', objective: '@@write a.txt BUG', tasks: [], repoPath: repo, testCommand: TEST_COMMAND, setupCommand: null });
+    const run = await services.workflows.start({
+      workflow: 'code-and-review',
+      objective: '@@write a.txt BUG',
+      tasks: [],
+      repoPath: repo,
+      testCommand: TEST_COMMAND,
+      setupCommand: null,
+    });
     await workflowDone(run.id).toBe('WAITING_APPROVAL');
     const [task] = services.workflowStore.get(run.id).tasks;
     expect(task).toMatchObject({ status: 'waiting_approval', tested: true, round: 2, issues: [] });
@@ -79,8 +106,18 @@ describe('orchestration avec les vrais moteurs', () => {
   });
 
   it('planifie avec Claude Code et part du travail d’une tâche précédente', async () => {
-    const plan = [{ id: 'un', title: 'Un', description: '@@write b.txt un' }, { id: 'deux', title: 'Deux', description: '@@write c.txt deux', dependsOn: ['un'] }];
-    const run = await services.workflows.start({ workflow: 'full-cycle', objective: `@@plan ${JSON.stringify(plan)}`, tasks: [], repoPath: repo, testCommand: TEST_COMMAND, setupCommand: null });
+    const plan = [
+      { id: 'un', title: 'Un', description: '@@write b.txt un' },
+      { id: 'deux', title: 'Deux', description: '@@write c.txt deux', dependsOn: ['un'] },
+    ];
+    const run = await services.workflows.start({
+      workflow: 'full-cycle',
+      objective: `@@plan ${JSON.stringify(plan)}`,
+      tasks: [],
+      repoPath: repo,
+      testCommand: TEST_COMMAND,
+      setupCommand: null,
+    });
     await workflowDone(run.id).toBe('WAITING_APPROVAL');
     const { tasks } = services.workflowStore.get(run.id);
     expect(tasks.map((task) => task.status)).toEqual(['waiting_approval', 'waiting_approval']);
@@ -89,7 +126,14 @@ describe('orchestration avec les vrais moteurs', () => {
   });
 
   it('reprend un workflow après un arrêt du daemon, sans créer de second agent', async () => {
-    const run = await services.workflows.start({ workflow: 'code-and-review', objective: '@@sleep 6000\n@@write a.txt reprise', tasks: [], repoPath: repo, testCommand: null, setupCommand: null });
+    const run = await services.workflows.start({
+      workflow: 'code-and-review',
+      objective: '@@sleep 6000\n@@write a.txt reprise',
+      tasks: [],
+      repoPath: repo,
+      testCommand: null,
+      setupCommand: null,
+    });
     await expect.poll(() => services.agentStore.list({ workflowId: run.id })[0]?.state, { timeout: 30_000 }).toBe('WORKING');
     const before = services.agentStore.list({ workflowId: run.id })[0];
     await services.stop();
@@ -102,13 +146,21 @@ describe('orchestration avec les vrais moteurs', () => {
   });
 
   it('fait dialoguer deux moteurs pendant dix échanges, dans l’ordre et dans les mêmes sessions', async () => {
-    const start = async (provider: string) => settle((await services.agents.spawn({ profile: 'coder', provider, task: '@@write journal.txt 0', repoPath: repo, senderId: 'host' })).agent.id);
+    const start = async (provider: string) =>
+      settle(
+        (await services.agents.spawn({ profile: 'coder', provider, task: '@@write journal.txt 0', repoPath: repo, senderId: 'host' })).agent
+          .id,
+      );
     const agents = [await start('codex'), await start('opencode')];
     let carried = '0';
     for (let exchange = 1; exchange <= 10; exchange++) {
       const target = agents[exchange % 2];
       if (!target) throw new Error('agent manquant');
-      await services.agents.send(target.id, `@@write journal.txt ${exchange}\n@@end {"status":"done","summary":"${carried}>${exchange}"}`, 'host');
+      await services.agents.send(
+        target.id,
+        `@@write journal.txt ${exchange}\n@@end {"status":"done","summary":"${carried}>${exchange}"}`,
+        'host',
+      );
       const finished = await settle(target.id);
       expect(finished.outcome?.summary).toBe(`${carried}>${exchange}`);
       carried = String(exchange);

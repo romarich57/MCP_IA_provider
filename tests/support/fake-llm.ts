@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
  * Faux modèle local pour les API OpenAI Responses, OpenAI Chat et Anthropic Messages.
  * Il permet de faire tourner les vrais CLIs sans compte ni quota. Il obéit à des directives du dernier message :
  *   @@write <fichier> <contenu>   @@bash <commande>   @@ask <question>   @@sleep <ms>   @@http <code> <message>
- *   @@end {json du bloc final}
+ *   @@end {json du bloc final}   @@mcp <outil> {arguments}  (quand le CLI sert de pilote)
  * Un relecteur demande une correction tant que le diff contient « BUG ».
  */
 export interface FakeLlm {
@@ -14,7 +14,12 @@ export interface FakeLlm {
   close(): Promise<void>;
 }
 
-type Action = { tool: 'write'; path: string; content: string } | { tool: 'bash'; command: string } | { tool: 'ask'; question: string };
+type Json = Record<string, any>;
+type Action =
+  | { tool: 'write'; path: string; content: string }
+  | { tool: 'bash'; command: string }
+  | { tool: 'ask'; question: string }
+  | { tool: 'mcp'; name: string; input: Json };
 interface Turn {
   prompt: string;
   toolResults: number;
@@ -24,10 +29,13 @@ interface Turn {
 type Reply = { action: Action } | { text: string };
 
 const RULES = '## Rules for this turn';
-type Json = Record<string, any>;
 
 const textOf = (content: unknown): string =>
-  typeof content === 'string' ? content : Array.isArray(content) ? content.map((part: Json) => (typeof part === 'string' ? part : (part.text ?? ''))).join('\n') : '';
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((part: Json) => (typeof part === 'string' ? part : (part.text ?? ''))).join('\n')
+      : '';
 
 function readTurn(path: string, body: Json): Turn {
   const entries: { prompt?: string; tool?: true }[] = [];
@@ -45,7 +53,7 @@ function readTurn(path: string, body: Json): Turn {
       entries.push({ prompt: textOf(message.content) });
     }
   }
-  const start = entries.findLastIndex((entry) => entry.prompt?.includes(RULES));
+  const start = entries.findLastIndex((entry) => entry.prompt?.includes(RULES) || entry.prompt?.includes('@@mcp'));
   const everything = JSON.stringify(body);
   let prompt = entries[start]?.prompt ?? '';
   // Tour repris après une coupure : finir la tâche précédente, comme le ferait un vrai modèle.
@@ -56,7 +64,12 @@ function readTurn(path: string, body: Json): Turn {
     prompt,
     toolResults: entries.slice(start + 1).filter((entry) => entry.tool).length,
     cwd: /(?:working directory|<cwd>):?\s*([^\s<"\\]+)/i.exec(everything)?.[1] ?? '',
-    tools: (body.tools ?? []).map((tool: Json) => tool.name ?? tool.function?.name ?? tool.type),
+    tools: (body.tools ?? []).flatMap((tool: Json) =>
+      // Codex range les outils MCP dans des espaces de noms.
+      tool.type === 'namespace'
+        ? tool.tools.map((item: Json) => `${tool.name}/${item.name}`)
+        : [tool.name ?? tool.function?.name ?? tool.type],
+    ),
   };
 }
 
@@ -65,7 +78,12 @@ function decide(turn: Turn): Reply {
   if (turn.prompt.includes('"requiresChanges"')) {
     const bug = [...turn.prompt.matchAll(/^\+\+\+ b\/(.+)\n(?:(?!^diff )[\s\S])*?^\+.*BUG/gm)][0];
     return bug
-      ? block({ status: 'done', summary: 'À corriger', requiresChanges: true, issues: [{ severity: 'major', description: 'Contient BUG', file: bug[1], line: 1 }] })
+      ? block({
+          status: 'done',
+          summary: 'À corriger',
+          requiresChanges: true,
+          issues: [{ severity: 'major', description: 'Contient BUG', file: bug[1], line: 1 }],
+        })
       : block({ status: 'done', summary: 'Correct', requiresChanges: false, issues: [] });
   }
   const plan = /@@plan (.+)/.exec(turn.prompt)?.[1];
@@ -73,11 +91,12 @@ function decide(turn: Turn): Reply {
   const fix = turn.prompt.includes('Fix the problems below') ? /Contient BUG \(([^:)]+)/.exec(turn.prompt)?.[1] : null;
   const actions: Action[] = fix
     ? [{ tool: 'write', path: fix, content: 'FIXED' }]
-    : [...turn.prompt.matchAll(/^@@(write|bash|ask) (.+)$/gm)].map((match): Action => {
+    : [...turn.prompt.matchAll(/^@@(write|bash|ask|mcp) (.+)$/gm)].map((match): Action => {
         const rest = match[2] ?? '';
         if (match[1] === 'bash') return { tool: 'bash', command: rest };
         if (match[1] === 'ask') return { tool: 'ask', question: rest };
         const [path = '', ...content] = rest.split(' ');
+        if (match[1] === 'mcp') return { tool: 'mcp', name: path, input: JSON.parse(content.join(' ')) };
         return { tool: 'write', path, content: content.join(' ') };
       });
   const next = actions[turn.toolResults];
@@ -87,38 +106,106 @@ function decide(turn: Turn): Reply {
 }
 
 function toolCall(action: Action, turn: Turn): { name: string; input: Json } {
+  if (action.tool === 'mcp')
+    return {
+      name: turn.tools.find((name) => name.includes('orchestrator') && name.endsWith(action.name)) ?? `mcp__orchestrator__${action.name}`,
+      input: action.input,
+    };
   const has = (name: string): boolean => turn.tools.includes(name);
   const absolute = action.tool === 'write' ? `${turn.cwd}/${action.path}` : '';
-  if (has('exec_command')) return { name: 'exec_command', input: { cmd: action.tool === 'write' ? `printf '%s\\n' '${action.content}' > '${action.path}'` : action.tool === 'bash' ? action.command : 'true' } };
-  if (action.tool === 'write') return has('Write') ? { name: 'Write', input: { file_path: absolute, content: `${action.content}\n` } } : { name: 'write', input: { filePath: absolute, content: `${action.content}\n` } };
+  if (has('exec_command'))
+    return {
+      name: 'exec_command',
+      input: {
+        cmd:
+          action.tool === 'write'
+            ? `printf '%s\\n' '${action.content}' > '${action.path}'`
+            : action.tool === 'bash'
+              ? action.command
+              : 'true',
+      },
+    };
+  if (action.tool === 'write')
+    return has('Write')
+      ? { name: 'Write', input: { file_path: absolute, content: `${action.content}\n` } }
+      : { name: 'write', input: { filePath: absolute, content: `${action.content}\n` } };
   if (action.tool === 'bash') return { name: has('Bash') ? 'Bash' : 'bash', input: { command: action.command, description: 'test' } };
-  return { name: 'question', input: { questions: [{ question: action.question, header: 'Question', options: [{ label: 'Oui', description: 'oui' }, { label: 'Non', description: 'non' }] }] } };
+  return {
+    name: 'question',
+    input: {
+      questions: [
+        {
+          question: action.question,
+          header: 'Question',
+          options: [
+            { label: 'Oui', description: 'oui' },
+            { label: 'Non', description: 'non' },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+function splitNamespace(name: string): { name: string; namespace?: string } {
+  const [namespace, inner] = name.split('/');
+  return inner ? { name: inner, namespace } : { name };
 }
 
 function send(response: ServerResponse, path: string, body: Json, reply: Reply, turn: Turn): void {
   const id = Math.random().toString(36).slice(2, 12);
   const call = 'action' in reply ? toolCall(reply.action, turn) : null;
   const text = 'text' in reply ? reply.text : '';
-  const event = (name: string | null, data: Json): void => void response.write(`${name ? `event: ${name}\n` : ''}data: ${JSON.stringify(data)}\n\n`);
+  const event = (name: string | null, data: Json): void =>
+    void response.write(`${name ? `event: ${name}\n` : ''}data: ${JSON.stringify(data)}\n\n`);
   if (path.includes('/responses')) {
     response.setHeader('content-type', 'text/event-stream');
     event('response.created', { type: 'response.created', response: { id } });
     const item = call
-      ? { type: 'function_call', name: call.name, arguments: JSON.stringify(call.input), call_id: `call_${id}` }
+      ? { type: 'function_call', ...splitNamespace(call.name), arguments: JSON.stringify(call.input), call_id: `call_${id}` }
       : { type: 'message', role: 'assistant', id: `msg_${id}`, content: [{ type: 'output_text', text }] };
     event('response.output_item.done', { type: 'response.output_item.done', output_index: 0, item });
-    event('response.completed', { type: 'response.completed', response: { id, usage: { input_tokens: 1, input_tokens_details: null, output_tokens: 1, output_tokens_details: null, total_tokens: 2 } } });
+    event('response.completed', {
+      type: 'response.completed',
+      response: {
+        id,
+        usage: { input_tokens: 1, input_tokens_details: null, output_tokens: 1, output_tokens_details: null, total_tokens: 2 },
+      },
+    });
   } else if (path.includes('/chat/completions')) {
     response.setHeader('content-type', 'text/event-stream');
-    const chunk = (delta: Json, finish: string | null): void => event(null, { id, object: 'chat.completion.chunk', created: 1, model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] });
-    if (call) chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${id}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.input) } }] }, null);
+    const chunk = (delta: Json, finish: string | null): void =>
+      event(null, {
+        id,
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: 'fake',
+        choices: [{ index: 0, delta, finish_reason: finish }],
+      });
+    if (call)
+      chunk(
+        {
+          role: 'assistant',
+          tool_calls: [
+            { index: 0, id: `call_${id}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.input) } },
+          ],
+        },
+        null,
+      );
     else chunk({ role: 'assistant', content: text }, null);
     chunk({}, call ? 'tool_calls' : 'stop');
     response.write('data: [DONE]\n\n');
   } else {
     const stop = call ? 'tool_use' : 'end_turn';
     const content = call ? { type: 'tool_use', id: `toolu_${id}`, name: call.name, input: call.input } : { type: 'text', text };
-    const message = { id: `msg_${id}`, type: 'message', role: 'assistant', model: body.model, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
+    const message = {
+      id: `msg_${id}`,
+      type: 'message',
+      role: 'assistant',
+      model: body.model,
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    };
     if (!body.stream) {
       response.setHeader('content-type', 'application/json');
       response.end(JSON.stringify({ ...message, content: [content], stop_reason: stop }));
@@ -126,8 +213,16 @@ function send(response: ServerResponse, path: string, body: Json, reply: Reply, 
     }
     response.setHeader('content-type', 'text/event-stream');
     event('message_start', { type: 'message_start', message: { ...message, content: [], stop_reason: null } });
-    event('content_block_start', { type: 'content_block_start', index: 0, content_block: call ? { ...content, input: {} } : { type: 'text', text: '' } });
-    event('content_block_delta', { type: 'content_block_delta', index: 0, delta: call ? { type: 'input_json_delta', partial_json: JSON.stringify(call.input) } : { type: 'text_delta', text } });
+    event('content_block_start', {
+      type: 'content_block_start',
+      index: 0,
+      content_block: call ? { ...content, input: {} } : { type: 'text', text: '' },
+    });
+    event('content_block_delta', {
+      type: 'content_block_delta',
+      index: 0,
+      delta: call ? { type: 'input_json_delta', partial_json: JSON.stringify(call.input) } : { type: 'text_delta', text },
+    });
     event('content_block_stop', { type: 'content_block_stop', index: 0 });
     event('message_delta', { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 2 } });
     event('message_stop', { type: 'message_stop' });
@@ -170,9 +265,10 @@ export async function startFakeLlm(): Promise<FakeLlm> {
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     requests,
-    close: () => new Promise((resolve) => {
-      server.closeAllConnections();
-      server.close(() => resolve());
-    }),
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
   };
 }
