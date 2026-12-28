@@ -1,0 +1,8 @@
+{
+  "name": "agent-orchestrator",
+  "version": "0.1.0",
+  "description": "Délègue des tâches de code à OpenCode, Codex ou Claude Code, dans des worktrees isolés.",
+  "author": { "name": "romarich57" },
+  "repository": "https://github.com/romarich57/MCP_IA_provider",
+  "license": "MIT"
+}

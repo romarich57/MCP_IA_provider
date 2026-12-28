@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.romarich57/mcp-agent-orchestrator",
+  "title": "MCP Agent Orchestrator",
+  "description": "Delegate coding tasks to local agents: OpenCode, Codex and Claude Code, in isolated worktrees.",
+  "version": "0.1.0",
+  "repository": { "url": "https://github.com/romarich57/MCP_IA_provider", "source": "github" },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "mcp-agent-orchestrator",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

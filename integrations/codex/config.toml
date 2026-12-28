@@ -1,0 +1,6 @@
+# À ajouter dans ~/.codex/config.toml, si tu n'utilises pas « codex mcp add ».
+[mcp_servers.orchestrator]
+command = "mcp-agent-orchestrator"
+args = ["mcp"]
+# wait_for_agent rend la main après 45 s : la limite par défaut de 60 s suffit.
+tool_timeout_sec = 60

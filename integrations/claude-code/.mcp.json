@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "orchestrator": { "command": "mcp-agent-orchestrator", "args": ["mcp"] }
+  }
+}
