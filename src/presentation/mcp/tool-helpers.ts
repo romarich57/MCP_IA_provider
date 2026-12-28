@@ -10,5 +10,8 @@ export function success(value: unknown): CallToolResult {
 export function failure(error: unknown): CallToolResult {
   const code = error instanceof AppError ? error.code : 'DAEMON_ERROR';
   const details = error instanceof AppError ? error.details : undefined;
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code, message: errorMessage(error), ...(details ? { details } : {}) } }) }] };
+  return {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: { code, message: errorMessage(error), ...(details ? { details } : {}) } }) }],
+  };
 }

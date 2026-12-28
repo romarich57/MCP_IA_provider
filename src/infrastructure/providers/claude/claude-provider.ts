@@ -1,4 +1,11 @@
-import type { AgentEvent, AgentProvider, AuthStatus, ProviderCapabilities, ProviderDetection, TurnRequest } from '../../../domain/ports/provider.ts';
+import type {
+  AgentEvent,
+  AgentProvider,
+  AuthStatus,
+  ProviderCapabilities,
+  ProviderDetection,
+  TurnRequest,
+} from '../../../domain/ports/provider.ts';
 import type { IProcessManager } from '../../../domain/ports/services.ts';
 import { asString, readVersion, runCliTurn, type JsonRecord } from '../cli-turn.ts';
 import { createClaudeTranslator } from './claude-events.ts';
@@ -36,7 +43,14 @@ export class ClaudeProvider implements AgentProvider {
       args.push('--permission-mode', 'dontAsk', '--tools', 'Read,Glob,Grep');
     } else {
       // acceptEdits accepte seul certaines commandes (touch, mv…) : sans autorisation, l'outil est retiré.
-      const denied = ['Task', 'Agent', 'Workflow', 'CronCreate', 'ScheduleWakeup', ...(request.allowCommands ? [] : ['Bash', 'PowerShell', 'Monitor'])];
+      const denied = [
+        'Task',
+        'Agent',
+        'Workflow',
+        'CronCreate',
+        'ScheduleWakeup',
+        ...(request.allowCommands ? [] : ['Bash', 'PowerShell', 'Monitor']),
+      ];
       args.push('--permission-mode', 'acceptEdits', '--disallowedTools', denied.join(','));
       if (request.allowCommands) args.push('--allowedTools', 'Bash');
     }
@@ -70,7 +84,8 @@ export class ClaudeProvider implements AgentProvider {
     try {
       const result = await this.processes.run({ file: this.executable(), args: ['auth', 'status', '--json'], timeoutMs: 20_000 });
       const status = JSON.parse(result.stdout) as JsonRecord;
-      if (status.loggedIn === true) return { state: 'authenticated', detail: `Connecté (${asString(status.authMethod) ?? 'méthode inconnue'})` };
+      if (status.loggedIn === true)
+        return { state: 'authenticated', detail: `Connecté (${asString(status.authMethod) ?? 'méthode inconnue'})` };
       return { state: 'unauthenticated', detail: 'Non connecté', loginCommand: 'claude auth login' };
     } catch {
       return { state: 'unknown', detail: 'claude auth status est indisponible' };

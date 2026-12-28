@@ -15,9 +15,7 @@ export class SqliteSessionRepository implements ISessionRepository {
   }
 
   save(agent: AgentSession): void {
-    this.db.sql
-      .prepare('UPDATE agents SET state = ?, data = ? WHERE id = ?')
-      .run(agent.state, JSON.stringify(agent), agent.id);
+    this.db.sql.prepare('UPDATE agents SET state = ?, data = ? WHERE id = ?').run(agent.state, JSON.stringify(agent), agent.id);
   }
 
   find(id: string): AgentSession | null {
@@ -37,6 +35,9 @@ export class SqliteSessionRepository implements ISessionRepository {
       values.push(filter.workflowId);
     }
     const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
-    return this.db.sql.prepare(`SELECT data FROM agents ${clause} ORDER BY created_at DESC, rowid DESC`).all(...values).map(parse);
+    return this.db.sql
+      .prepare(`SELECT data FROM agents ${clause} ORDER BY created_at DESC, rowid DESC`)
+      .all(...values)
+      .map(parse);
   }
 }

@@ -24,7 +24,10 @@ export class TaskDriver {
     this.store.updateTask(runId, taskId, (task) => (task.status = 'running'));
     while (!signal.aborted && this.store.get(runId).state === 'RUNNING') {
       const task = this.store.task(runId, taskId);
-      const ready = steps.filter((step) => task.steps[step.id]?.status === 'pending' && step.dependsOn.every((id) => FINISHED.includes(task.steps[id]?.status ?? 'pending')));
+      const ready = steps.filter(
+        (step) =>
+          task.steps[step.id]?.status === 'pending' && step.dependsOn.every((id) => FINISHED.includes(task.steps[id]?.status ?? 'pending')),
+      );
       if (ready.length === 0) return;
       const results = await Promise.all(ready.map((step) => this.runStep(runId, taskId, step, definition, maxRounds, signal)));
       if (results.includes(false)) return;
@@ -32,7 +35,14 @@ export class TaskDriver {
   }
 
   /** Renvoie false si la tâche doit s'arrêter là. */
-  private async runStep(runId: string, taskId: string, step: Step, definition: WorkflowDefinition, maxRounds: number, signal: AbortSignal): Promise<boolean> {
+  private async runStep(
+    runId: string,
+    taskId: string,
+    step: Step,
+    definition: WorkflowDefinition,
+    maxRounds: number,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const task = this.store.task(runId, taskId);
     if (step.condition && !evaluateCondition(step.condition, scopeOf(task))) {
       this.setStep(runId, taskId, step.id, { status: 'skipped' });
@@ -47,7 +57,13 @@ export class TaskDriver {
       Object.assign(state, { status: 'running', attempts: state.attempts + 1, error: null });
     });
     try {
-      const output = await this.handlers.run({ run: this.store.get(runId), task: this.store.task(runId, taskId), step, definition, signal });
+      const output = await this.handlers.run({
+        run: this.store.get(runId),
+        task: this.store.task(runId, taskId),
+        step,
+        definition,
+        signal,
+      });
       this.setStep(runId, taskId, step.id, output);
       return this.afterStep(runId, taskId, step, definition);
     } catch (error) {

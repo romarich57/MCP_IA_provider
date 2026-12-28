@@ -1,6 +1,14 @@
 export type AppErrorCode =
-  | 'NOT_FOUND' | 'INVALID_INPUT' | 'INVALID_STATE' | 'APPROVAL_REQUIRED' | 'PERMISSION_DENIED'
-  | 'GIT_ERROR' | 'CONFLICT' | 'PROVIDER_UNAVAILABLE' | 'RECURSION_BLOCKED' | 'LIMIT_EXCEEDED'
+  | 'NOT_FOUND'
+  | 'INVALID_INPUT'
+  | 'INVALID_STATE'
+  | 'APPROVAL_REQUIRED'
+  | 'PERMISSION_DENIED'
+  | 'GIT_ERROR'
+  | 'CONFLICT'
+  | 'PROVIDER_UNAVAILABLE'
+  | 'RECURSION_BLOCKED'
+  | 'LIMIT_EXCEEDED'
   | 'DAEMON_ERROR';
 
 /** Erreur attendue, dont le message peut être montré à l'utilisateur ou au modèle principal. */

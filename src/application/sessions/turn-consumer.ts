@@ -20,12 +20,18 @@ export class TurnConsumer {
   ) {}
 
   /** `onTimeout` doit arrêter le moteur ; le flux se termine alors par une erreur. */
-  async consume(agentId: string, message: AgentMessage, stream: IAgentEventStream, idleMs: number, onTimeout: () => void): Promise<TurnResult> {
-    let timer: NodeJS.Timeout | null = null;
+  async consume(
+    agentId: string,
+    message: AgentMessage,
+    stream: IAgentEventStream,
+    idleMs: number,
+    onTimeout: () => void,
+  ): Promise<TurnResult> {
+    const watch: { timer: NodeJS.Timeout | null } = { timer: null };
     const arm = (): void => {
-      if (timer) clearTimeout(timer);
+      if (watch.timer) clearTimeout(watch.timer);
       // Une question posée peut attendre la réponse aussi longtemps que nécessaire.
-      timer = this.store.get(agentId).state === 'WAITING_INPUT' ? null : setTimeout(onTimeout, idleMs);
+      watch.timer = this.store.get(agentId).state === 'WAITING_INPUT' ? null : setTimeout(onTimeout, idleMs);
     };
     try {
       arm();
@@ -38,7 +44,7 @@ export class TurnConsumer {
     } catch (error) {
       return { type: 'failed', error: classifyProviderError(errorMessage(error)) };
     } finally {
-      if (timer) clearTimeout(timer);
+      if (watch.timer) clearTimeout(watch.timer);
     }
   }
 
@@ -59,10 +65,17 @@ export class TurnConsumer {
         break;
       case 'question': {
         const text = redact(event.text);
-        const agent = this.store.transition(agentId, 'WAITING_INPUT', { pendingQuestion: { text, options: event.options, requestId: event.requestId, askedAt: now } });
+        const agent = this.store.transition(agentId, 'WAITING_INPUT', {
+          pendingQuestion: { text, options: event.options, requestId: event.requestId, askedAt: now },
+        });
         this.queue.send({
-          senderId: agentId, recipientId: HOST_ID, type: 'QUESTION', content: text, workflowId: agent.workflowId,
-          correlationId: message.correlationId, idempotencyKey: `question:${event.requestId}`,
+          senderId: agentId,
+          recipientId: HOST_ID,
+          type: 'QUESTION',
+          content: text,
+          workflowId: agent.workflowId,
+          correlationId: message.correlationId,
+          idempotencyKey: `question:${event.requestId}`,
         });
       }
     }

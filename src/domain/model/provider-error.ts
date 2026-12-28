@@ -1,6 +1,14 @@
 export const PROVIDER_ERROR_CODES = [
-  'RATE_LIMIT', 'QUOTA_EXCEEDED', 'AUTH_REQUIRED', 'AUTH_EXPIRED', 'NETWORK_ERROR', 'MODEL_UNAVAILABLE',
-  'PERMISSION_DENIED', 'PROCESS_CRASH', 'TIMEOUT', 'UNKNOWN_ERROR',
+  'RATE_LIMIT',
+  'QUOTA_EXCEEDED',
+  'AUTH_REQUIRED',
+  'AUTH_EXPIRED',
+  'NETWORK_ERROR',
+  'MODEL_UNAVAILABLE',
+  'PERMISSION_DENIED',
+  'PROCESS_CRASH',
+  'TIMEOUT',
+  'UNKNOWN_ERROR',
 ] as const;
 export type ProviderErrorCode = (typeof PROVIDER_ERROR_CODES)[number];
 
@@ -26,8 +34,14 @@ const RULES: readonly (readonly [RegExp, ProviderErrorCode])[] = [
   [/\b(quota|usage limit|session limit|weekly limit|credit balance|insufficient_quota|billing|payment required|402)\b/i, 'QUOTA_EXCEEDED'],
   [/\b(rate.?limit\w*|too many requests|429|overloaded|529)\b/i, 'RATE_LIMIT'],
   [/\b(token|session|login|oauth)\b.{0,40}\bexpired\b/i, 'AUTH_EXPIRED'],
-  [/\b(401|unauthorized|not logged in|authentication\w*|invalid api key|please run \/login|login required|ProviderAuthError)\b/i, 'AUTH_REQUIRED'],
-  [/\bmodel\b.{0,60}\b(not found|not exist|unavailable|not supported|not available)\b|model_not_found|ProviderModelNotFound/i, 'MODEL_UNAVAILABLE'],
+  [
+    /\b(401|unauthorized|not logged in|authentication\w*|invalid api key|please run \/login|login required|ProviderAuthError)\b/i,
+    'AUTH_REQUIRED',
+  ],
+  [
+    /\bmodel\b.{0,60}\b(not found|not exist|unavailable|not supported|not available)\b|model_not_found|ProviderModelNotFound/i,
+    'MODEL_UNAVAILABLE',
+  ],
   [/\b(403|forbidden|permission denied|not permitted)\b/i, 'PERMISSION_DENIED'],
   [/\b(ECONN\w+|ENOTFOUND|EAI_AGAIN|network|fetch failed|socket|stream (?:disconnected|error)|connection|50[0234])\b/i, 'NETWORK_ERROR'],
   [/\b(timed? ?out|timeout)\b/i, 'TIMEOUT'],

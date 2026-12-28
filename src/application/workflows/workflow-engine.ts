@@ -1,7 +1,13 @@
 import { AppError, errorMessage } from '../../domain/model/app-error.ts';
 import { newId } from '../../domain/model/ids.ts';
 import type { PlannedTask } from '../../domain/model/turn-outcome.ts';
-import { FINAL_WORKFLOW_STATES, type TaskStatus, type WorkflowRun, type WorkflowState, type WorkflowTask } from '../../domain/model/workflow-run.ts';
+import {
+  FINAL_WORKFLOW_STATES,
+  type TaskStatus,
+  type WorkflowRun,
+  type WorkflowState,
+  type WorkflowTask,
+} from '../../domain/model/workflow-run.ts';
 import type { IClock, ILogger } from '../../domain/ports/services.ts';
 import type { IWorktreeManager } from '../../domain/ports/worktree-manager.ts';
 import type { AgentService } from '../agents/agent-service.ts';
@@ -54,12 +60,35 @@ export class WorkflowEngine {
     const commands = [input.testCommand, input.setupCommand, ...definition.steps.flatMap((step) => [step.command, step.setup])];
     for (const command of commands) if (command) this.tests.assertApproved(repoPath, command);
     const hasPlan = definition.steps[0]?.action === 'plan';
-    const tasks = input.tasks.length > 0 ? input.tasks : hasPlan ? [] : [{ id: 'task', title: input.objective.split('\n', 1)[0]?.slice(0, 120) ?? 'Tâche', description: input.objective, dependsOn: [] }];
+    const tasks =
+      input.tasks.length > 0
+        ? input.tasks
+        : hasPlan
+          ? []
+          : [
+              {
+                id: 'task',
+                title: input.objective.split('\n', 1)[0]?.slice(0, 120) ?? 'Tâche',
+                description: input.objective,
+                dependsOn: [],
+              },
+            ];
     const now = this.clock.now();
     const run: WorkflowRun = {
-      id: newId('wf'), name: definition.name, objective: input.objective, repoPath, baseCommit: await this.worktrees.headCommit(repoPath), definition: source,
-      testCommand: input.testCommand, setupCommand: input.setupCommand, state: 'RUNNING', tasks: buildTasks(tasks, definition), plan: tasks.length === 0 ? newStep() : null,
-      error: null, createdAt: now, updatedAt: now,
+      id: newId('wf'),
+      name: definition.name,
+      objective: input.objective,
+      repoPath,
+      baseCommit: await this.worktrees.headCommit(repoPath),
+      definition: source,
+      testCommand: input.testCommand,
+      setupCommand: input.setupCommand,
+      state: 'RUNNING',
+      tasks: buildTasks(tasks, definition),
+      plan: tasks.length === 0 ? newStep() : null,
+      error: null,
+      createdAt: now,
+      updatedAt: now,
     };
     this.store.insert(run);
     this.launch(run.id);
@@ -97,7 +126,8 @@ export class WorkflowEngine {
     const current = this.active.get(id);
     current?.abort.abort();
     for (const agent of this.agents.list({ workflowId: id })) {
-      if (this.runner.isActive(agent.id) || agent.state === 'QUEUED' || agent.state === 'WAITING_PROVIDER') await this.agentService.cancel(agent.id);
+      if (this.runner.isActive(agent.id) || agent.state === 'QUEUED' || agent.state === 'WAITING_PROVIDER')
+        await this.agentService.cancel(agent.id);
     }
     await current?.done;
     return this.store.get(id);
@@ -106,13 +136,15 @@ export class WorkflowEngine {
   /** Accord humain pour fusionner une tâche, sur le commit que la personne a vu. */
   async approveMerge(id: string, taskId: string, expectedCommit: string, source: MergeApprovalSource): Promise<string> {
     const task = this.store.task(id, taskId);
-    if (task.status !== 'waiting_approval' || !task.coderId) throw new AppError('INVALID_STATE', `La tâche ${taskId} n'attend pas de validation (${task.status})`);
+    if (task.status !== 'waiting_approval' || !task.coderId)
+      throw new AppError('INVALID_STATE', `La tâche ${taskId} n'attend pas de validation (${task.status})`);
     const result = await this.changes.merge({ agentId: task.coderId, expectedCommit, source });
     if (!result.merged) throw new AppError('CONFLICT', `Fusion impossible : ${result.reason}`, { conflicts: result.conflicts });
     this.store.updateTask(id, taskId, (item) => {
       item.status = 'integrated';
       item.approvedCommit = expectedCommit;
-      for (const step of Object.values(item.steps)) if (step.status === 'waiting_approval') Object.assign(step, { status: 'done', result: { commit: result.commit, merged: true } });
+      for (const step of Object.values(item.steps))
+        if (step.status === 'waiting_approval') Object.assign(step, { status: 'done', result: { commit: result.commit, merged: true } });
     });
     if (this.store.get(id).state === 'WAITING_APPROVAL') this.finish(id);
     return result.commit;
@@ -166,7 +198,10 @@ export class WorkflowEngine {
       if (current.state === 'RUNNING') this.skipOrphans(current, definition);
       for (const task of this.readyTasks(this.store.get(id))) {
         if (running.size >= slots || running.has(task.id)) continue;
-        running.set(task.id, this.driver.drive(id, task.id, definition, rounds, signal).finally(() => running.delete(task.id)));
+        running.set(
+          task.id,
+          this.driver.drive(id, task.id, definition, rounds, signal).finally(() => running.delete(task.id)),
+        );
       }
       if (running.size === 0) break;
       await Promise.race(running.values());
@@ -180,23 +215,46 @@ export class WorkflowEngine {
     this.store.update(run.id, (item) => (item.plan = { ...newStep(), status: 'running', attempts: (item.plan?.attempts ?? 0) + 1 }));
     try {
       const { outcome } = await this.steps.spawn(
-        { profile: step?.role ?? 'planner', task: run.objective, repoPath: run.repoPath, workflowId: run.id, readOnly: true, idempotencyKey: `${run.id}:plan:${run.plan?.attempts ?? 0}` },
+        {
+          profile: step?.role ?? 'planner',
+          task: run.objective,
+          repoPath: run.repoPath,
+          workflowId: run.id,
+          readOnly: true,
+          idempotencyKey: `${run.id}:plan:${run.plan?.attempts ?? 0}`,
+        },
         () => undefined,
         signal,
       );
-      if (outcome.tasks.length === 0) throw new AppError('INVALID_STATE', `Le planificateur n'a renvoyé aucune tâche exploitable : ${outcome.summary.slice(0, 500)}`);
+      if (outcome.tasks.length === 0)
+        throw new AppError('INVALID_STATE', `Le planificateur n'a renvoyé aucune tâche exploitable : ${outcome.summary.slice(0, 500)}`);
       const tasks = buildTasks(outcome.tasks, definition);
-      this.store.update(run.id, (item) => Object.assign(item, { tasks, plan: { ...newStep(), status: 'done', result: { count: tasks.length } } }));
+      this.store.update(run.id, (item) =>
+        Object.assign(item, { tasks, plan: { ...newStep(), status: 'done', result: { count: tasks.length } } }),
+      );
     } catch (error) {
       const suspended = error instanceof StepSuspended || signal.aborted;
-      this.store.update(run.id, (item) => (item.plan = { ...newStep(), attempts: item.plan?.attempts ?? 1, status: suspended ? 'pending' : 'failed', error: suspended ? null : errorMessage(error) }));
+      this.store.update(
+        run.id,
+        (item) =>
+          (item.plan = {
+            ...newStep(),
+            attempts: item.plan?.attempts ?? 1,
+            status: suspended ? 'pending' : 'failed',
+            error: suspended ? null : errorMessage(error),
+          }),
+      );
       throw error;
     }
   }
 
   private readyTasks(run: WorkflowRun): WorkflowTask[] {
     if (run.state !== 'RUNNING') return [];
-    return run.tasks.filter((task) => task.status === 'pending' && task.dependsOn.every((id) => READY.includes(run.tasks.find((other) => other.id === id)?.status ?? 'failed')));
+    return run.tasks.filter(
+      (task) =>
+        task.status === 'pending' &&
+        task.dependsOn.every((id) => READY.includes(run.tasks.find((other) => other.id === id)?.status ?? 'failed')),
+    );
   }
 
   /** Une tâche dont une dépendance est bloquée ne peut pas être faite proprement ; les autres continuent. */

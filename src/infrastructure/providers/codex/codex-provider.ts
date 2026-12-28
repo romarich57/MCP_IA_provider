@@ -1,9 +1,17 @@
-import type { AgentEvent, AgentProvider, AuthStatus, ProviderCapabilities, ProviderDetection, TurnRequest } from '../../../domain/ports/provider.ts';
+import type {
+  AgentEvent,
+  AgentProvider,
+  AuthStatus,
+  ProviderCapabilities,
+  ProviderDetection,
+  TurnRequest,
+} from '../../../domain/ports/provider.ts';
 import type { IProcessManager } from '../../../domain/ports/services.ts';
 import { asRecord, asString, readVersion, runCliTurn } from '../cli-turn.ts';
 import { createCodexTranslator } from './codex-events.ts';
 
-const PACKAGE_NAME = 'mcp-agent-orchestrator';
+/** Reconnaît l'orchestrateur, installé par npm ou lancé depuis ses sources. */
+const OWN_SERVER = /mcp-agent-orchestrator|presentation[\\/]+cli[\\/]+main\.js/;
 
 /** Pilote le CLI officiel `codex exec`. La connexion reste gérée par `codex login`. */
 export class CodexProvider implements AgentProvider {
@@ -56,7 +64,7 @@ export class CodexProvider implements AgentProvider {
       const servers = JSON.parse(result.stdout) as unknown;
       if (!Array.isArray(servers)) return [];
       return servers
-        .filter((server) => JSON.stringify(server).includes(PACKAGE_NAME))
+        .filter((server) => OWN_SERVER.test(JSON.stringify(server)))
         .map((server) => asString(asRecord(server)?.name))
         .filter((name) => name !== null && /^[\w-]+$/.test(name)) as string[];
     } catch {

@@ -37,10 +37,18 @@ export class TurnFinisher {
     await this.checkpoint(agentId, outcome.summary);
     this.queue.acknowledge(message.id);
     const agent = this.store.get(agentId);
-    const question = outcome.status === 'question' ? { text: outcome.question ?? outcome.summary, options: [], requestId: null, askedAt: this.clock.now() } : null;
+    const question =
+      outcome.status === 'question'
+        ? { text: outcome.question ?? outcome.summary, options: [], requestId: null, askedAt: this.clock.now() }
+        : null;
     const state = agent.state === 'PAUSING' ? 'PAUSED' : NEXT_STATE[outcome.status];
     this.store.transition(agentId, state, {
-      outcome: { ...outcome, commit: agent.headCommit }, pendingQuestion: question, lastError: null, pid: null, turns: agent.turns + 1, retryAt: null,
+      outcome: { ...outcome, commit: agent.headCommit },
+      pendingQuestion: question,
+      lastError: null,
+      pid: null,
+      turns: agent.turns + 1,
+      retryAt: null,
     });
     this.report(agent, message, resultType(agent, outcome), question?.text ?? describe(outcome));
   }
@@ -54,7 +62,12 @@ export class TurnFinisher {
     const attempts = this.queue.find(message.id)?.attempts ?? message.attempts;
     const cleared = { lastError: { ...error, message: redact(error.message) }, pid: null, pendingQuestion: null };
     const decision = decideFailure({
-      error, attempts, maxRetries: settings.maxRetries, fallbacks: agent.fallbacks, quotaRetryMs: settings.quotaRetryMinutes * 60_000, now,
+      error,
+      attempts,
+      maxRetries: settings.maxRetries,
+      fallbacks: agent.fallbacks,
+      quotaRetryMs: settings.quotaRetryMinutes * 60_000,
+      now,
     });
     this.logger.warn('Tour en échec', { agentId, code: error.code, decision: decision.action });
     if (decision.action === 'fail' || agent.state === 'PAUSING') {
@@ -65,11 +78,19 @@ export class TurnFinisher {
     }
     const at = decision.action === 'retry' ? now + decision.delayMs : decision.action === 'wait' ? decision.until : now;
     this.queue.reschedule(message.id, { at, error: error.message, resetAttempts: decision.action !== 'retry' });
-    const change = decision.action === 'fallback'
-      ? { provider: decision.target.provider, model: decision.target.model, fallbacks: decision.remaining, nativeSessionId: null, needsContext: true }
-      : {};
+    const change =
+      decision.action === 'fallback'
+        ? {
+            provider: decision.target.provider,
+            model: decision.target.model,
+            fallbacks: decision.remaining,
+            nativeSessionId: null,
+            needsContext: true,
+          }
+        : {};
     this.store.transition(agentId, 'WAITING_PROVIDER', { ...cleared, ...change, retryAt: at });
-    if (decision.action === 'fallback') this.report(agent, message, 'PROGRESS', `${error.code} chez ${agent.provider} : reprise par ${decision.target.provider}`);
+    if (decision.action === 'fallback')
+      this.report(agent, message, 'PROGRESS', `${error.code} chez ${agent.provider} : reprise par ${decision.target.provider}`);
   }
 
   async checkpoint(agentId: string, summary: string): Promise<void> {
@@ -87,12 +108,18 @@ export class TurnFinisher {
   /** Vérifie après coup qu'un relecteur n'a rien modifié dans son propre worktree. */
   private async checkReadOnly(agent: AgentSession): Promise<string | null> {
     if (!agent.readOnly || agent.cwd === agent.repoPath) return null;
-    return (await this.worktrees.hasUncommittedChanges(agent.cwd)) ? 'Un agent en lecture seule a modifié des fichiers. Son résultat est rejeté.' : null;
+    return (await this.worktrees.hasUncommittedChanges(agent.cwd))
+      ? 'Un agent en lecture seule a modifié des fichiers. Son résultat est rejeté.'
+      : null;
   }
 
   private report(agent: AgentSession, message: AgentMessage, type: MessageType, content: string): void {
     this.queue.send({
-      senderId: agent.id, recipientId: HOST_ID, type, content: content || '(aucun texte)', workflowId: agent.workflowId,
+      senderId: agent.id,
+      recipientId: HOST_ID,
+      type,
+      content: content || '(aucun texte)',
+      workflowId: agent.workflowId,
       correlationId: message.correlationId,
     });
   }

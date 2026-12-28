@@ -24,9 +24,13 @@ export class AgentWaiter {
   }
 
   /** Renvoie les agents qui satisfont la condition, ou une liste vide à l'échéance ou en cas d'annulation. */
-  waitForAny(agentIds: readonly string[], options: { timeoutMs?: number; signal?: AbortSignal; predicate?: AgentPredicate } = {}): Promise<AgentSession[]> {
+  waitForAny(
+    agentIds: readonly string[],
+    options: { timeoutMs?: number; signal?: AbortSignal; predicate?: AgentPredicate } = {},
+  ): Promise<AgentSession[]> {
     const { timeoutMs, signal, predicate = () => true } = options;
-    const matching = (): AgentSession[] => agentIds.map((id) => this.store.get(id)).filter((agent) => this.isSettled(agent) && predicate(agent));
+    const matching = (): AgentSession[] =>
+      agentIds.map((id) => this.store.get(id)).filter((agent) => this.isSettled(agent) && predicate(agent));
     return new Promise((resolve, reject) => {
       let finished = false;
       const finish = (): void => {
@@ -38,7 +42,7 @@ export class AgentWaiter {
         try {
           resolve(matching());
         } catch (error) {
-          reject(error as Error);
+          reject(toError(error));
         }
       };
       const check = (): void => {
@@ -57,9 +61,13 @@ export class AgentWaiter {
         } catch (error) {
           finished = true;
           unsubscribe();
-          reject(error as Error);
+          reject(toError(error));
         }
       }
     });
   }
+}
+
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
 }

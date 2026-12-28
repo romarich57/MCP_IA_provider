@@ -55,7 +55,8 @@ export class AgentService {
     const requested: AgentTarget | null = input.provider ? { provider: input.provider, model: input.model ?? null } : profile.primary;
     const target = await this.monitor.resolve(requested, reviewed?.provider ?? null);
     const { capabilities, displayName } = this.providers.get(target.provider);
-    if (readOnly && !capabilities.supportsReadOnlyMode) throw new AppError('PERMISSION_DENIED', `${displayName} ne garantit pas la lecture seule`);
+    if (readOnly && !capabilities.supportsReadOnlyMode)
+      throw new AppError('PERMISSION_DENIED', `${displayName} ne garantit pas la lecture seule`);
 
     const repoPath = await this.worktrees.resolveRepo(reviewed?.repoPath ?? input.repoPath);
     const base = input.base ?? (await this.worktrees.headCommit(repoPath));
@@ -66,11 +67,24 @@ export class AgentService {
     const id = newId('agent');
     const task = reviewed ? await buildReviewTask(input.task, reviewed, this.worktrees) : input.task;
     const worktree = await this.openWorktree(repoPath, id, readOnly, base, reviewed);
-    const agent = this.buildAgent(id, key, profile, input, { ...target, model: input.model ?? target.model }, readOnly, repoPath, base, worktree);
+    const agent = this.buildAgent(
+      id,
+      key,
+      profile,
+      input,
+      { ...target, model: input.model ?? target.model },
+      readOnly,
+      repoPath,
+      base,
+      worktree,
+    );
     const message = this.transactions.run(() => {
       this.store.insert(agent);
       return this.queue.send({
-        senderId: input.senderId, recipientId: id, type: 'TASK', content: task,
+        senderId: input.senderId,
+        recipientId: id,
+        type: 'TASK',
+        content: task,
         ...(input.workflowId ? { workflowId: input.workflowId } : {}),
         ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
       });
@@ -80,13 +94,23 @@ export class AgentService {
   }
 
   /** `interrupt` coupe le tour en cours au lieu d'attendre qu'il se termine. */
-  async send(agentId: string, content: string, senderId: string, options: { correction?: boolean; interrupt?: boolean; idempotencyKey?: string } = {}): Promise<AgentMessage> {
+  async send(
+    agentId: string,
+    content: string,
+    senderId: string,
+    options: { correction?: boolean; interrupt?: boolean; idempotencyKey?: string } = {},
+  ): Promise<AgentMessage> {
     const agent = this.store.get(agentId);
     if (agent.state === 'CANCELLED') throw new AppError('INVALID_STATE', 'Cet agent est annulé. Lances-en un nouveau.');
-    if (agent.worktreeRemoved) throw new AppError('INVALID_STATE', 'Le worktree de cet agent a été supprimé après la fusion. Lance un nouvel agent.');
+    if (agent.worktreeRemoved)
+      throw new AppError('INVALID_STATE', 'Le worktree de cet agent a été supprimé après la fusion. Lance un nouvel agent.');
     const type = agent.pendingQuestion ? 'RESPONSE' : options.correction || agent.outcome ? 'CORRECTION' : 'TASK';
     const message = this.queue.send({
-      senderId, recipientId: agentId, type, content, workflowId: agent.workflowId,
+      senderId,
+      recipientId: agentId,
+      type,
+      content,
+      workflowId: agent.workflowId,
       ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
     });
     if (options.interrupt) await this.runner.stopTurn(agentId, 'redirect');
@@ -98,7 +122,8 @@ export class AgentService {
     const agent = this.store.get(agentId);
     if (agent.state === 'CANCELLED') return agent;
     if (this.runner.isActive(agentId)) await this.runner.stopTurn(agentId, 'cancel');
-    if (this.store.get(agentId).state !== 'CANCELLED') this.store.transition(agentId, 'CANCELLED', { pendingQuestion: null, retryAt: null });
+    if (this.store.get(agentId).state !== 'CANCELLED')
+      this.store.transition(agentId, 'CANCELLED', { pendingQuestion: null, retryAt: null });
     this.queue.dropPending(agentId, 'Agent annulé');
     return this.store.get(agentId);
   }
@@ -118,7 +143,13 @@ export class AgentService {
     return this.store.get(agentId);
   }
 
-  private async openWorktree(repo: string, id: string, readOnly: boolean, base: string, reviewed: AgentSession | null): Promise<WorktreeInfo | null> {
+  private async openWorktree(
+    repo: string,
+    id: string,
+    readOnly: boolean,
+    base: string,
+    reviewed: AgentSession | null,
+  ): Promise<WorktreeInfo | null> {
     if (reviewed) {
       const commit = reviewed.headCommit ?? reviewed.baseCommit;
       if (!commit) throw new AppError('INVALID_STATE', "L'agent à relire n'a pas de version enregistrée");
@@ -132,16 +163,52 @@ export class AgentService {
     return this.worktrees.create(repo, id, base);
   }
 
-  private buildAgent(id: string, role: string, profile: Profile, input: SpawnInput, target: AgentTarget, readOnly: boolean, repoPath: string, base: string, worktree: WorktreeInfo | null): AgentSession {
+  private buildAgent(
+    id: string,
+    role: string,
+    profile: Profile,
+    input: SpawnInput,
+    target: AgentTarget,
+    readOnly: boolean,
+    repoPath: string,
+    base: string,
+    worktree: WorktreeInfo | null,
+  ): AgentSession {
     const now = this.clock.now();
     return {
-      id, name: profile.label, role, kind: profile.kind, objective: input.task, instructions: profile.instructions, ...target, readOnly,
-      allowCommands: profile.allowCommands && !readOnly, readOnlyGuaranteed: readOnly, state: 'CREATED', nativeSessionId: null,
-      fallbacks: input.provider ? [] : profile.fallback, workflowId: input.workflowId ?? null, repoPath, cwd: worktree?.path ?? repoPath,
-      branch: worktree?.branch ?? null, baseCommit: worktree?.baseCommit ?? base, headCommit: worktree?.baseCommit ?? null, mergedCommit: null,
-      worktreeRemoved: false, reviewOf: input.reviewOf ?? null, currentMessageId: null, pendingQuestion: null, outcome: null, lastError: null,
-      lastTest: null, needsContext: false, retryAt: null, pid: null, turns: 0, createdAt: now, startedAt: null, lastActivityAt: now,
+      id,
+      name: profile.label,
+      role,
+      kind: profile.kind,
+      objective: input.task,
+      instructions: profile.instructions,
+      ...target,
+      readOnly,
+      allowCommands: profile.allowCommands && !readOnly,
+      state: 'CREATED',
+      nativeSessionId: null,
+      fallbacks: input.provider ? [] : profile.fallback,
+      workflowId: input.workflowId ?? null,
+      repoPath,
+      cwd: worktree?.path ?? repoPath,
+      branch: worktree?.branch ?? null,
+      baseCommit: worktree?.baseCommit ?? base,
+      headCommit: worktree?.baseCommit ?? null,
+      mergedCommit: null,
+      worktreeRemoved: false,
+      reviewOf: input.reviewOf ?? null,
+      currentMessageId: null,
+      pendingQuestion: null,
+      outcome: null,
+      lastError: null,
+      lastTest: null,
+      needsContext: false,
+      retryAt: null,
+      pid: null,
+      turns: 0,
+      createdAt: now,
+      startedAt: null,
+      lastActivityAt: now,
     };
   }
 }
-

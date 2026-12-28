@@ -40,14 +40,24 @@ export class ApiDispatcher {
     return {
       'agents.list': ({ activeOnly, workflowId, limit }) => {
         const states = activeOnly ? { states: [...ACTIVE_STATES, 'QUEUED', 'WAITING_INPUT', 'WAITING_PROVIDER'] as const } : {};
-        return { agents: agentStore.list({ ...states, ...(workflowId ? { workflowId } : {}) }).slice(0, limit).map((agent) => agentView(agent, progress.get(agent.id))) };
+        return {
+          agents: agentStore
+            .list({ ...states, ...(workflowId ? { workflowId } : {}) })
+            .slice(0, limit)
+            .map((agent) => agentView(agent, progress.get(agent.id))),
+        };
       },
       'agents.spawn': async ({ provider, model, readOnly, reviewOf, idempotencyKey, ...params }, { caller }) => {
         const existing = idempotencyKey ? queue.findByKey(idempotencyKey) : null;
         if (existing) return { ...view(existing.recipientId), warnings: ['Agent déjà lancé avec cette clé'] };
         const { agent, warnings } = await agents.spawn({
-          ...params, senderId: senderOf(caller), ...(provider ? { provider } : {}), ...(model ? { model } : {}), ...(readOnly !== undefined ? { readOnly } : {}),
-          ...(reviewOf ? { reviewOf } : {}), ...(idempotencyKey ? { idempotencyKey } : {}),
+          ...params,
+          senderId: senderOf(caller),
+          ...(provider ? { provider } : {}),
+          ...(model ? { model } : {}),
+          ...(readOnly !== undefined ? { readOnly } : {}),
+          ...(reviewOf ? { reviewOf } : {}),
+          ...(idempotencyKey ? { idempotencyKey } : {}),
         });
         return { ...agentView(agent), warnings };
       },
@@ -78,7 +88,9 @@ export class ApiDispatcher {
       },
       'agents.test': ({ agentId, command }, { signal }) => tests.run(agentId, command, signal),
       'messages.list': ({ agentId, workflowId, limit }) => ({
-        messages: queue.list({ limit, ...(agentId ? { participantId: agentId } : {}), ...(workflowId ? { workflowId } : {}) }).map(messageView),
+        messages: queue
+          .list({ limit, ...(agentId ? { participantId: agentId } : {}), ...(workflowId ? { workflowId } : {}) })
+          .map(messageView),
       }),
       'messages.inbox': ({ limit }) => ({ messages: queue.readHostInbox(limit).map(messageView) }),
     };
@@ -88,7 +100,9 @@ export class ApiDispatcher {
     const { workflows, workflowStore, catalog, worktrees } = this.services;
     return {
       'workflows.catalog': async ({ repoPath }) => ({
-        workflows: catalog.list(repoPath ? await worktrees.resolveRepo(repoPath) : null).map(({ name, description, origin, error }) => ({ name, description, origin, error })),
+        workflows: catalog
+          .list(repoPath ? await worktrees.resolveRepo(repoPath) : null)
+          .map(({ name, description, origin, error }) => ({ name, description, origin, error })),
       }),
       'workflows.list': ({ limit }) => ({ workflows: workflowStore.list().slice(0, limit).map(workflowView) }),
       'workflows.start': async (params) => workflowView(await workflows.start(params)),
@@ -102,7 +116,10 @@ export class ApiDispatcher {
     };
   }
 
-  private systemHandlers(): Pick<Handlers, Extract<ApiMethod, `providers.${string}` | `settings.${string}` | `commands.${string}` | `system.${string}`>> {
+  private systemHandlers(): Pick<
+    Handlers,
+    Extract<ApiMethod, `providers.${string}` | `settings.${string}` | `commands.${string}` | `system.${string}`>
+  > {
     const { monitor, settings, approvals, worktrees, processes, info } = this.services;
     return {
       'providers.list': async ({ refresh }) => ({ providers: await monitor.reports(refresh) }),
@@ -117,7 +134,11 @@ export class ApiDispatcher {
         approvals.revoke(repoPath, command);
         return { commands: approvals.list() };
       },
-      'system.health': () => ({ ...info, uptimeSeconds: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1_048_576) }),
+      'system.health': () => ({
+        ...info,
+        uptimeSeconds: Math.round(process.uptime()),
+        memoryMb: Math.round(process.memoryUsage().rss / 1_048_576),
+      }),
       'system.nested': ({ ancestors }) => {
         const managed = new Set(processes.managedPids());
         return { nested: ancestors.some((pid) => managed.has(pid)) };
@@ -126,9 +147,12 @@ export class ApiDispatcher {
   }
 
   private questionsOf(workflowId: string): unknown[] {
-    return this.services.agentStore
-      .list({ workflowId, states: ['WAITING_INPUT'] })
-      .map((agent) => ({ agentId: agent.id, name: agent.name, question: agent.pendingQuestion?.text ?? '', options: agent.pendingQuestion?.options ?? [] }));
+    return this.services.agentStore.list({ workflowId, states: ['WAITING_INPUT'] }).map((agent) => ({
+      agentId: agent.id,
+      name: agent.name,
+      question: agent.pendingQuestion?.text ?? '',
+      options: agent.pendingQuestion?.options ?? [],
+    }));
   }
 
   /** Rend la main dès que le workflow demande une décision, se termine, ou à l'échéance. */

@@ -23,19 +23,21 @@ const cliProvider = (executable: string) =>
   });
 
 const localUrl = z.url().refine((value) => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(value).hostname), {
-  message: 'Seule une adresse locale est acceptée',
+  error: 'Seule une adresse locale est acceptée',
 });
 
 export const DEFAULT_PROFILES: Record<string, z.input<typeof profileSchema>> = {
   coder: {
     label: 'Développeur',
     kind: 'coder',
-    instructions: 'Fais uniquement la tâche demandée, dans le style du projet. Si une information indispensable manque, pose une question au lieu de deviner.',
+    instructions:
+      'Fais uniquement la tâche demandée, dans le style du projet. Si une information indispensable manque, pose une question au lieu de deviner.',
   },
   reviewer: {
     label: 'Relecteur',
     kind: 'reviewer',
-    instructions: 'Relis les modifications. Signale les vrais problèmes, avec le fichier et la ligne. Ne demande pas de refonte hors sujet.',
+    instructions:
+      'Relis les modifications. Signale les vrais problèmes, avec le fichier et la ligne. Ne demande pas de refonte hors sujet.',
   },
   planner: {
     label: 'Planificateur',
@@ -64,7 +66,9 @@ export const settingsSchema = z.object({
   profiles: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/), profileSchema).prefault(DEFAULT_PROFILES),
   providers: z
     .object({
-      opencode: cliProvider('opencode').extend({ url: localUrl.nullable().default(null) }).prefault({}),
+      opencode: cliProvider('opencode')
+        .extend({ url: localUrl.nullable().default(null) })
+        .prefault({}),
       codex: cliProvider('codex').prefault({}),
       claude: cliProvider('claude').prefault({}),
     })

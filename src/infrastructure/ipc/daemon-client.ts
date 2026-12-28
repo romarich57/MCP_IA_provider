@@ -34,7 +34,11 @@ export class DaemonClient {
     if (running && (await this.isReady())) return running;
     const log = openSync(join(this.dataDir, 'daemon.out.log'), 'a', 0o600);
     const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', DAEMON_ENTRY], {
-      cwd: this.dataDir, detached: true, windowsHide: true, stdio: ['ignore', log, log], env: { ...process.env, MCP_ORCHESTRATOR_HOME: this.dataDir },
+      cwd: this.dataDir,
+      detached: true,
+      windowsHide: true,
+      stdio: ['ignore', log, log],
+      env: { ...process.env, MCP_ORCHESTRATOR_HOME: this.dataDir },
     });
     child.unref();
     closeSync(log);
@@ -76,7 +80,10 @@ export class DaemonClient {
       signal?.throwIfAborted();
       throw new AppError('DAEMON_ERROR', `Daemon injoignable : ${errorMessage(error)}`);
     }
-    const body = (await response.json()) as { result?: unknown; error?: { code: AppErrorCode; message: string; details?: Record<string, unknown> } };
+    const body = (await response.json()) as {
+      result?: unknown;
+      error?: { code: AppErrorCode; message: string; details?: Record<string, unknown> };
+    };
     if (body.error) throw new AppError(body.error.code, body.error.message, body.error.details);
     return body.result;
   }

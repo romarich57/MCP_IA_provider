@@ -19,7 +19,11 @@ export class AgentSteps {
     private readonly waiter: AgentWaiter,
   ) {}
 
-  async spawn(input: Omit<SpawnInput, 'senderId'> & { idempotencyKey: string }, onCreated: (agentId: string) => void, signal: AbortSignal): Promise<{ agent: AgentSession; outcome: TurnOutcome }> {
+  async spawn(
+    input: Omit<SpawnInput, 'senderId'> & { idempotencyKey: string },
+    onCreated: (agentId: string) => void,
+    signal: AbortSignal,
+  ): Promise<{ agent: AgentSession; outcome: TurnOutcome }> {
     const existing = this.queue.findByKey(input.idempotencyKey);
     const spawned = existing ? null : await this.agents.spawn({ ...input, senderId: SYSTEM_ID });
     const agentId = spawned?.agent.id ?? existing?.recipientId ?? '';
@@ -27,8 +31,14 @@ export class AgentSteps {
     return this.settle(agentId, spawned?.messageId ?? existing?.id ?? '', signal);
   }
 
-  async send(agentId: string, content: string, idempotencyKey: string, signal: AbortSignal): Promise<{ agent: AgentSession; outcome: TurnOutcome }> {
-    const message = this.queue.findByKey(idempotencyKey) ?? (await this.agents.send(agentId, content, SYSTEM_ID, { correction: true, idempotencyKey }));
+  async send(
+    agentId: string,
+    content: string,
+    idempotencyKey: string,
+    signal: AbortSignal,
+  ): Promise<{ agent: AgentSession; outcome: TurnOutcome }> {
+    const message =
+      this.queue.findByKey(idempotencyKey) ?? (await this.agents.send(agentId, content, SYSTEM_ID, { correction: true, idempotencyKey }));
     return this.settle(agentId, message.id, signal);
   }
 
@@ -39,7 +49,11 @@ export class AgentSteps {
       predicate: ({ state }) => state !== 'WAITING_INPUT' && state !== 'PAUSED' && state !== 'INTERRUPTED',
     });
     if (!agent || signal.aborted) throw new StepSuspended();
-    if (agent.state === 'FAILED') throw new AppError('PROVIDER_UNAVAILABLE', `${agent.name} a échoué : ${agent.lastError?.code ?? ''} ${agent.lastError?.message ?? ''}`.trim());
+    if (agent.state === 'FAILED')
+      throw new AppError(
+        'PROVIDER_UNAVAILABLE',
+        `${agent.name} a échoué : ${agent.lastError?.code ?? ''} ${agent.lastError?.message ?? ''}`.trim(),
+      );
     if (agent.state === 'CANCELLED') throw new AppError('INVALID_STATE', `${agent.name} a été annulé`);
     if (!agent.outcome) throw new AppError('INVALID_STATE', `${agent.name} n'a donné aucun résultat pour ${messageId}`);
     if (agent.state === 'BLOCKED') throw new AppError('INVALID_STATE', `${agent.name} est bloqué : ${agent.outcome.summary}`);

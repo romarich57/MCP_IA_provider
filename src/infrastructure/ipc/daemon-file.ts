@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { isAlive } from '../processes/process-tree.ts';
 
-const schema = z.object({ pid: z.number().int().positive(), port: z.number().int().positive(), token: z.string().min(32), version: z.string() });
+const schema = z.object({
+  pid: z.number().int().positive(),
+  port: z.number().int().positive(),
+  token: z.string().min(32),
+  version: z.string(),
+});
 export type DaemonInfo = z.infer<typeof schema>;
 
 const infoPath = (dataDir: string): string => join(dataDir, 'daemon.json');

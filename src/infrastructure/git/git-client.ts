@@ -5,7 +5,16 @@ import type { CommandResult, IProcessManager } from '../../domain/ports/services
  * Options communes : les hooks du dépôt et la signature sont désactivés, car un agent peut avoir
  * écrit un hook dans son worktree.
  */
-const SAFE_CONFIG = ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'core.quotePath=false', '-c', 'core.fsmonitor=false'];
+const SAFE_CONFIG = [
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'commit.gpgsign=false',
+  '-c',
+  'core.quotePath=false',
+  '-c',
+  'core.fsmonitor=false',
+];
 const IDENTITY = {
   GIT_AUTHOR_NAME: 'MCP Agent Orchestrator',
   GIT_AUTHOR_EMAIL: 'orchestrator@localhost',
@@ -23,7 +32,11 @@ export class GitClient {
       cwd,
       timeoutMs: 120_000,
       env: {
-        GIT_TERMINAL_PROMPT: '0', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined, LC_ALL: 'C',
+        GIT_TERMINAL_PROMPT: '0',
+        GIT_DIR: undefined,
+        GIT_WORK_TREE: undefined,
+        GIT_INDEX_FILE: undefined,
+        LC_ALL: 'C',
         ...(options.identity ? IDENTITY : {}),
       },
     });

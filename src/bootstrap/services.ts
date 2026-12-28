@@ -37,6 +37,7 @@ import { OpenCodeProvider } from '../infrastructure/providers/opencode/opencode-
 import { OpenCodeServer } from '../infrastructure/providers/opencode/opencode-server.ts';
 import { ProviderRegistry } from '../infrastructure/providers/registry.ts';
 import { FileWorkflowCatalog } from '../infrastructure/workflows/file-catalog.ts';
+import { LAUNCH_COMMAND } from './launch-command.ts';
 import { VERSION } from './version.ts';
 
 const BUILTIN_WORKFLOWS = fileURLToPath(new URL('../../workflows', import.meta.url));
@@ -96,13 +97,53 @@ export function createServices({ dataDir, providers = defaultProviders }: Servic
   const handlers = new StepHandlers(steps, workflowStore, agentStore, tests, changes, worktrees, settings);
   const driver = new TaskDriver(workflowStore, handlers, logger);
   const workflows = new WorkflowEngine(
-    workflowStore, catalog, driver, steps, agentStore, agents, runner, tests, changes, worktrees, settings, clock, logger,
+    workflowStore,
+    catalog,
+    driver,
+    steps,
+    agentStore,
+    agents,
+    runner,
+    tests,
+    changes,
+    worktrees,
+    settings,
+    clock,
+    logger,
   );
-  const info = { name: 'mcp-agent-orchestrator', version: VERSION, pid: process.pid, dataDir, node: process.version };
+  const info = {
+    name: 'mcp-agent-orchestrator',
+    version: VERSION,
+    pid: process.pid,
+    dataDir,
+    node: process.version,
+    launch: LAUNCH_COMMAND,
+  };
 
   return {
-    info, logger, database, events, bus, settings, processes, worktrees, registry, queue, agentStore, runner, waiter, monitor, agents,
-    approvals, tests, changes, housekeeping, catalog, workflowStore, workflows, progress: new ProgressLog(bus),
+    info,
+    logger,
+    database,
+    events,
+    bus,
+    settings,
+    processes,
+    worktrees,
+    registry,
+    queue,
+    agentStore,
+    runner,
+    waiter,
+    monitor,
+    agents,
+    approvals,
+    tests,
+    changes,
+    housekeeping,
+    catalog,
+    workflowStore,
+    workflows,
+    progress: new ProgressLog(bus),
     async start(): Promise<void> {
       const interrupted = await runner.recover();
       runner.start();
@@ -112,7 +153,7 @@ export function createServices({ dataDir, providers = defaultProviders }: Servic
     async stop(): Promise<void> {
       await workflows.shutdown();
       await runner.shutdown();
-      await Promise.all(registry.list().map((provider) => provider.dispose?.()));
+      await Promise.all(registry.list().map(async (provider) => provider.dispose?.()));
       await processes.killAll();
       database.close();
     },

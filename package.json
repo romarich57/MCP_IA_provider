@@ -45,7 +45,7 @@
     "test:engines": "vitest run --project engines",
     "test:dashboard": "playwright test",
     "bench": "node scripts/bench.mjs",
-    "prepack": "npm run build"
+    "prepare": "npm run build"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",

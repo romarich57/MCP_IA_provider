@@ -61,7 +61,8 @@ export class AgentRunner {
       const message = agent ? this.queue.head(agent.id) : null;
       if (!agent || message?.status !== 'PENDING') continue;
       if (this.active.has(agent.id)) {
-        if (agent.pendingQuestion?.requestId && agent.state === 'WAITING_INPUT') void this.answer(agent, message, agent.pendingQuestion.requestId);
+        if (agent.pendingQuestion?.requestId && agent.state === 'WAITING_INPUT')
+          void this.answer(agent, message, agent.pendingQuestion.requestId);
         continue;
       }
       if (RUNNABLE_BLOCKERS.has(agent.state)) continue;
@@ -144,9 +145,12 @@ export class AgentRunner {
     try {
       const agent = this.store.get(agentId);
       const stream = await this.openStream(agent, message, turn.abort.signal);
-      const result = await this.consumer.consume(agentId, message, stream, idleTimeoutMinutes * 60_000, () => this.interrupt(turn, 'timeout'));
+      const result = await this.consumer.consume(agentId, message, stream, idleTimeoutMinutes * 60_000, () =>
+        this.interrupt(turn, 'timeout'),
+      );
       if (turn.reason && turn.reason !== 'timeout') await this.afterStop(agentId, message, turn.reason);
-      else if (turn.reason === 'timeout') await this.finisher.fail(agentId, message, { code: 'TIMEOUT', message: 'Le moteur est resté sans activité trop longtemps' });
+      else if (turn.reason === 'timeout')
+        await this.finisher.fail(agentId, message, { code: 'TIMEOUT', message: 'Le moteur est resté sans activité trop longtemps' });
       else if (result.type === 'completed') await this.finisher.complete(agentId, message, result.text);
       else await this.finisher.fail(agentId, message, result.error);
     } catch (error) {
@@ -157,7 +161,11 @@ export class AgentRunner {
     }
   }
 
-  private async openStream(agent: AgentSession, message: AgentMessage, signal: AbortSignal): Promise<ReturnType<AgentProvider['executor']['runTurn']>> {
+  private async openStream(
+    agent: AgentSession,
+    message: AgentMessage,
+    signal: AbortSignal,
+  ): Promise<ReturnType<AgentProvider['executor']['runTurn']>> {
     const provider = this.providers.get(agent.provider);
     if (agent.readOnly && !provider.capabilities.supportsReadOnlyMode) {
       throw new AppError('PERMISSION_DENIED', `${provider.displayName} ne garantit pas la lecture seule`);
@@ -170,8 +178,14 @@ export class AgentRunner {
     }
     const prompt = composePrompt({ agent, message, first, continuation: !first && message.deliveredAt !== null, context });
     return provider.executor.runTurn({
-      agentId: agent.id, nativeSessionId: agent.nativeSessionId, prompt, cwd: agent.cwd, model: agent.model,
-      readOnly: agent.readOnly, allowCommands: agent.allowCommands, signal,
+      agentId: agent.id,
+      nativeSessionId: agent.nativeSessionId,
+      prompt,
+      cwd: agent.cwd,
+      model: agent.model,
+      readOnly: agent.readOnly,
+      allowCommands: agent.allowCommands,
+      signal,
     });
   }
 

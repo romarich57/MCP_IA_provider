@@ -25,7 +25,10 @@ export class ChangeService {
     private readonly logger: ILogger,
   ) {}
 
-  async diff(agentId: string, options: { file?: string; maxBytes: number }): Promise<DiffResult & { commit: string | null; conflicts: string[] }> {
+  async diff(
+    agentId: string,
+    options: { file?: string; maxBytes: number },
+  ): Promise<DiffResult & { commit: string | null; conflicts: string[] }> {
     const agent = this.withWorktree(agentId);
     const diff = await this.worktrees.diff(agent.cwd, agent.baseCommit ?? 'HEAD', options);
     const conflicts = agent.headCommit ? await this.worktrees.conflicts(agent.repoPath, agent.headCommit) : [];
@@ -37,16 +40,24 @@ export class ChangeService {
     const agent = this.withWorktree(input.agentId);
     const { mergeApproval, allowAutoMerge, removeWorktreeAfterMerge } = this.settings.get();
     if (this.runner.isActive(agent.id)) throw new AppError('INVALID_STATE', "L'agent travaille encore. Attends la fin de son tour.");
-    if (input.source === 'policy' && !allowAutoMerge) throw new AppError('APPROVAL_REQUIRED', 'La fusion automatique est désactivée dans les réglages', { kind: 'merge' });
+    if (input.source === 'policy' && !allowAutoMerge)
+      throw new AppError('APPROVAL_REQUIRED', 'La fusion automatique est désactivée dans les réglages', { kind: 'merge' });
     if (mergeApproval === 'dashboard' && input.source === 'chat') {
       throw new AppError('APPROVAL_REQUIRED', 'Les réglages imposent de valider les fusions dans le tableau de bord', { kind: 'merge' });
     }
     if (agent.headCommit === agent.baseCommit) throw new AppError('INVALID_STATE', "Cet agent n'a rien modifié");
     if (agent.headCommit !== input.expectedCommit) {
-      throw new AppError('CONFLICT', 'Les modifications ont changé depuis ta dernière lecture. Relis le diff puis recommence.', { currentCommit: agent.headCommit });
+      throw new AppError('CONFLICT', 'Les modifications ont changé depuis ta dernière lecture. Relis le diff puis recommence.', {
+        currentCommit: agent.headCommit,
+      });
     }
-    if (await this.worktrees.hasUncommittedChanges(agent.cwd)) throw new AppError('CONFLICT', 'Le worktree contient des modifications non enregistrées');
-    const result = await this.worktrees.integrate(agent.repoPath, input.expectedCommit, `Intègre ${agent.name} (${agent.id})\n\n${agent.objective.slice(0, 500)}`);
+    if (await this.worktrees.hasUncommittedChanges(agent.cwd))
+      throw new AppError('CONFLICT', 'Le worktree contient des modifications non enregistrées');
+    const result = await this.worktrees.integrate(
+      agent.repoPath,
+      input.expectedCommit,
+      `Intègre ${agent.name} (${agent.id})\n\n${agent.objective.slice(0, 500)}`,
+    );
     if (!result.merged) return result;
     this.store.patch(agent.id, { mergedCommit: result.commit });
     this.logger.info('Fusion effectuée', { agentId: agent.id, commit: result.commit, source: input.source });
@@ -70,7 +81,11 @@ export class ChangeService {
   private withWorktree(agentId: string): AgentSession {
     const agent = this.store.get(agentId);
     if (!agent.branch) throw new AppError('INVALID_STATE', "Cet agent est en lecture seule : il n'a pas de modifications");
-    if (agent.worktreeRemoved) throw new AppError('INVALID_STATE', agent.mergedCommit ? `Déjà fusionné (${agent.mergedCommit})` : 'Le worktree de cet agent a été nettoyé');
+    if (agent.worktreeRemoved)
+      throw new AppError(
+        'INVALID_STATE',
+        agent.mergedCommit ? `Déjà fusionné (${agent.mergedCommit})` : 'Le worktree de cet agent a été nettoyé',
+      );
     return agent;
   }
 }

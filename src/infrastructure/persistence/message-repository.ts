@@ -3,18 +3,39 @@ import type { IMessageRepository, MessageFilter } from '../../domain/ports/repos
 import type { Database } from './database.ts';
 
 interface Row {
-  id: string; idempotency_key: string; workflow_id: string | null; sender_id: string; recipient_id: string;
-  correlation_id: string; type: string; content: string; created_at: number; attempts: number; status: string;
-  next_attempt_at: number; delivered_at: number | null; error: string | null;
+  id: string;
+  idempotency_key: string;
+  workflow_id: string | null;
+  sender_id: string;
+  recipient_id: string;
+  correlation_id: string;
+  type: string;
+  content: string;
+  created_at: number;
+  attempts: number;
+  status: string;
+  next_attempt_at: number;
+  delivered_at: number | null;
+  error: string | null;
 }
 
 function toMessage(raw: unknown): AgentMessage {
   const row = raw as Row;
   return {
-    id: row.id, idempotencyKey: row.idempotency_key, workflowId: row.workflow_id, senderId: row.sender_id,
-    recipientId: row.recipient_id, correlationId: row.correlation_id, type: row.type as MessageType,
-    content: row.content, createdAt: row.created_at, attempts: row.attempts, status: row.status as MessageStatus,
-    nextAttemptAt: row.next_attempt_at, deliveredAt: row.delivered_at, error: row.error,
+    id: row.id,
+    idempotencyKey: row.idempotency_key,
+    workflowId: row.workflow_id,
+    senderId: row.sender_id,
+    recipientId: row.recipient_id,
+    correlationId: row.correlation_id,
+    type: row.type as MessageType,
+    content: row.content,
+    createdAt: row.created_at,
+    attempts: row.attempts,
+    status: row.status as MessageStatus,
+    nextAttemptAt: row.next_attempt_at,
+    deliveredAt: row.delivered_at,
+    error: row.error,
   };
 }
 
@@ -28,8 +49,22 @@ export class SqliteMessageRepository implements IMessageRepository {
            content, created_at, attempts, status, next_attempt_at, delivered_at, error)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(idempotency_key) DO NOTHING`,
       )
-      .run(m.id, m.idempotencyKey, m.workflowId, m.senderId, m.recipientId, m.correlationId, m.type, m.content,
-        m.createdAt, m.attempts, m.status, m.nextAttemptAt, m.deliveredAt, m.error);
+      .run(
+        m.id,
+        m.idempotencyKey,
+        m.workflowId,
+        m.senderId,
+        m.recipientId,
+        m.correlationId,
+        m.type,
+        m.content,
+        m.createdAt,
+        m.attempts,
+        m.status,
+        m.nextAttemptAt,
+        m.deliveredAt,
+        m.error,
+      );
     return toMessage(this.db.sql.prepare('SELECT * FROM messages WHERE idempotency_key = ?').get(m.idempotencyKey));
   }
 

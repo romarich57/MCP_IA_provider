@@ -43,12 +43,18 @@ export function parseOutcome(text: string, messageId: string, finishedAt: number
     };
   }
   return {
-    ...base, status: 'done', summary: text.trim().slice(0, MAX_SUMMARY), question: null, requiresChanges: null,
-    issues: [], tasks: [], structured: false,
+    ...base,
+    status: 'done',
+    summary: text.trim().slice(0, MAX_SUMMARY),
+    question: null,
+    requiresChanges: null,
+    issues: [],
+    tasks: [],
+    structured: false,
   };
 }
 
-function* candidates(text: string): Generator<unknown> {
+function* candidates(text: string): Generator {
   const fences = [...text.matchAll(/```(?:orchestrator|json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```/g)].reverse();
   for (const fence of fences) yield tryParse(fence[1] ?? '');
   const start = text.lastIndexOf('\n{');
@@ -64,5 +70,8 @@ function tryParse(raw: string): unknown {
 }
 
 function withoutBlock(text: string): string {
-  return text.replace(/```orchestrator[\s\S]*?```/g, '').trim().slice(0, MAX_SUMMARY);
+  return text
+    .replace(/```orchestrator[\s\S]*?```/g, '')
+    .trim()
+    .slice(0, MAX_SUMMARY);
 }

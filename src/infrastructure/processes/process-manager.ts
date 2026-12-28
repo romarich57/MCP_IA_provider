@@ -91,8 +91,8 @@ export class NodeProcessManager implements IProcessManager {
     const abort = (): void => void killTree(child);
     spec.signal?.addEventListener('abort', abort, { once: true });
     child.once('close', () => spec.signal?.removeEventListener('abort', abort));
-    child.stdin?.on('error', () => undefined);
-    child.stdin?.end(spec.stdin ?? '');
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(spec.stdin ?? '');
     return child;
   }
 }

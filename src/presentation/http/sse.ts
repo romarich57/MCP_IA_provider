@@ -43,7 +43,7 @@ export function streamEvents(c: Context, { bus, events }: Pick<Services, 'bus' |
         };
       });
       notify = null;
-      if (!woke && !stream.aborted) await stream.writeSSE({ event: 'ping', data: '{}' });
+      if (!woke) await stream.writeSSE({ event: 'ping', data: '{}' });
     }
   });
 }

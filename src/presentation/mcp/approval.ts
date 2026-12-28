@@ -8,7 +8,14 @@ export async function askUser(server: McpServer, message: string, label: string,
   if (!server.server.getClientCapabilities()?.elicitation) return 'unsupported';
   try {
     const answer = await server.server.elicitInput(
-      { message, requestedSchema: { type: 'object', properties: { approve: { type: 'boolean', title: label, default: false } }, required: ['approve'] } },
+      {
+        message,
+        requestedSchema: {
+          type: 'object',
+          properties: { approve: { type: 'boolean', title: label, default: false } },
+          required: ['approve'],
+        },
+      },
       { signal, timeout: 300_000 },
     );
     return answer.action === 'accept' && answer.content?.approve === true ? 'approved' : 'refused';

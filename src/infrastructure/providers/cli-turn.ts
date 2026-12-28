@@ -20,11 +20,7 @@ export type LineTranslator = (line: JsonRecord) => AgentEvent[];
  * Exécute un moteur en ligne de commande pour un tour et garantit un événement final,
  * même si le moteur s'arrête sans prévenir.
  */
-export async function* runCliTurn(
-  processes: IProcessManager,
-  spec: CommandSpec,
-  translate: LineTranslator,
-): AsyncGenerator<AgentEvent> {
+export async function* runCliTurn(processes: IProcessManager, spec: CommandSpec, translate: LineTranslator): AsyncGenerator<AgentEvent> {
   let finished = false;
   try {
     const child = await processes.start(spec);

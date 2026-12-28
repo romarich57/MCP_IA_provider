@@ -16,13 +16,25 @@ export class MessageQueue {
   ) {}
 
   send(input: NewMessage): AgentMessage {
-    if (input.content.length > MAX_MESSAGE_CHARS) throw new AppError('LIMIT_EXCEEDED', `Message trop long (maximum ${MAX_MESSAGE_CHARS} caractères)`);
+    if (input.content.length > MAX_MESSAGE_CHARS)
+      throw new AppError('LIMIT_EXCEEDED', `Message trop long (maximum ${MAX_MESSAGE_CHARS} caractères)`);
     const id = newId('msg');
     const now = this.clock.now();
     const stored = this.messages.insert({
-      id, workflowId: input.workflowId ?? null, senderId: input.senderId, recipientId: input.recipientId,
-      correlationId: input.correlationId ?? id, idempotencyKey: input.idempotencyKey ?? id, type: input.type,
-      content: input.content, createdAt: now, attempts: 0, status: 'PENDING', nextAttemptAt: now, deliveredAt: null, error: null,
+      id,
+      workflowId: input.workflowId ?? null,
+      senderId: input.senderId,
+      recipientId: input.recipientId,
+      correlationId: input.correlationId ?? id,
+      idempotencyKey: input.idempotencyKey ?? id,
+      type: input.type,
+      content: input.content,
+      createdAt: now,
+      attempts: 0,
+      status: 'PENDING',
+      nextAttemptAt: now,
+      deliveredAt: null,
+      error: null,
     });
     if (stored.id === id) this.publish(stored);
     return stored;
@@ -56,12 +68,19 @@ export class MessageQueue {
   /** Le destinataire a reçu le message. Cela ne dit pas que la tâche est finie. */
   acknowledge(id: string): void {
     const message = this.require(id);
-    if (message.status !== 'DELIVERED') this.save({ ...message, status: 'DELIVERED', deliveredAt: message.deliveredAt ?? this.clock.now(), error: null });
+    if (message.status !== 'DELIVERED')
+      this.save({ ...message, status: 'DELIVERED', deliveredAt: message.deliveredAt ?? this.clock.now(), error: null });
   }
 
   reschedule(id: string, options: { at: number; error: string | null; resetAttempts?: boolean }): void {
     const message = this.require(id);
-    this.save({ ...message, status: 'PENDING', nextAttemptAt: options.at, error: options.error, attempts: options.resetAttempts ? 0 : message.attempts });
+    this.save({
+      ...message,
+      status: 'PENDING',
+      nextAttemptAt: options.at,
+      error: options.error,
+      attempts: options.resetAttempts ? 0 : message.attempts,
+    });
   }
 
   close(id: string, status: 'FAILED' | 'DEAD_LETTER', error: string): void {
@@ -76,7 +95,8 @@ export class MessageQueue {
   }
 
   dropPending(recipientId: string, reason: string): void {
-    for (const message of this.messages.list({ recipientId, statuses: ['PENDING', 'PROCESSING'], limit: 1000 })) this.close(message.id, 'FAILED', reason);
+    for (const message of this.messages.list({ recipientId, statuses: ['PENDING', 'PROCESSING'], limit: 1000 }))
+      this.close(message.id, 'FAILED', reason);
   }
 
   private require(id: string): AgentMessage {

@@ -17,9 +17,7 @@ export interface DiffResult {
   truncated: boolean;
 }
 
-export type MergeResult =
-  | { merged: true; commit: string; branch: string }
-  | { merged: false; conflicts: string[]; reason: string };
+export type MergeResult = { merged: true; commit: string; branch: string } | { merged: false; conflicts: string[]; reason: string };
 
 export interface IWorktreeManager {
   /** Racine du dépôt, ou erreur GIT_ERROR si `path` n'en fait pas partie. */

@@ -57,7 +57,10 @@ export function taskSteps(definition: WorkflowDefinition): (WorkflowStep & { dep
   const steps = definition.steps.filter((step) => step.action !== 'plan');
   return steps.map((step, index) => {
     const previous = steps[index - 1];
-    return { ...step, dependsOn: (step.dependsOn ?? (previous ? [previous.id] : [])).filter((id) => steps.some((other) => other.id === id)) };
+    return {
+      ...step,
+      dependsOn: (step.dependsOn ?? (previous ? [previous.id] : [])).filter((id) => steps.some((other) => other.id === id)),
+    };
   });
 }
 
@@ -70,8 +73,10 @@ function checkReferences(definition: WorkflowDefinition): void {
   definition.steps.forEach((step, index) => {
     const earlier = ids.slice(0, index);
     // N'accepter que des étapes précédentes interdit aussi les cycles.
-    for (const id of step.dependsOn ?? []) if (!earlier.includes(id)) fail(`L'étape ${step.id} dépend de « ${id} », qui n'est pas une étape précédente`);
-    for (const id of step.condition ? conditionSteps(step.condition) : []) if (!earlier.includes(id)) fail(`La condition de ${step.id} cite « ${id} », qui n'est pas une étape précédente`);
+    for (const id of step.dependsOn ?? [])
+      if (!earlier.includes(id)) fail(`L'étape ${step.id} dépend de « ${id} », qui n'est pas une étape précédente`);
+    for (const id of step.condition ? conditionSteps(step.condition) : [])
+      if (!earlier.includes(id)) fail(`La condition de ${step.id} cite « ${id} », qui n'est pas une étape précédente`);
     if (step.repeatFrom && !earlier.includes(step.repeatFrom)) fail(`repeatFrom de ${step.id} doit citer une étape précédente`);
     if (step.action === 'plan' && index > 0) fail('L’étape plan doit être la première');
   });

@@ -1,8 +1,7 @@
 import type { PlannedTask } from './turn-outcome.ts';
 
 export type WorkflowState =
-  | 'PENDING' | 'RUNNING' | 'PAUSED' | 'WAITING_APPROVAL' | 'COMPLETED' | 'COMPLETED_WITH_ISSUES' | 'FAILED'
-  | 'CANCELLED';
+  'PENDING' | 'RUNNING' | 'PAUSED' | 'WAITING_APPROVAL' | 'COMPLETED' | 'COMPLETED_WITH_ISSUES' | 'FAILED' | 'CANCELLED';
 
 export const FINAL_WORKFLOW_STATES: readonly WorkflowState[] = ['COMPLETED', 'COMPLETED_WITH_ISSUES', 'FAILED', 'CANCELLED'];
 

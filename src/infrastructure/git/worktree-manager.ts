@@ -18,13 +18,15 @@ export class GitWorktreeManager implements IWorktreeManager {
   async resolveRepo(path: string): Promise<string> {
     if (!existsSync(path)) throw new AppError('INVALID_INPUT', `Dossier introuvable : ${path}`);
     const result = await this.git.tryRun(path, ['rev-parse', '--show-toplevel']);
-    if (result.exitCode !== 0) throw new AppError('GIT_ERROR', `${path} n'est pas un dépôt Git. Lance « git init » puis fais un premier commit.`);
+    if (result.exitCode !== 0)
+      throw new AppError('GIT_ERROR', `${path} n'est pas un dépôt Git. Lance « git init » puis fais un premier commit.`);
     return realpathSync(result.stdout.trim());
   }
 
   async headCommit(path: string): Promise<string> {
     const result = await this.git.tryRun(path, ['rev-parse', '--verify', 'HEAD^{commit}']);
-    if (result.exitCode !== 0) throw new AppError('GIT_ERROR', 'Le dépôt n’a aucun commit. Fais un premier commit avant de lancer un agent.');
+    if (result.exitCode !== 0)
+      throw new AppError('GIT_ERROR', 'Le dépôt n’a aucun commit. Fais un premier commit avant de lancer un agent.');
     return result.stdout.trim();
   }
 
@@ -74,7 +76,8 @@ export class GitWorktreeManager implements IWorktreeManager {
     for (const commit of others) {
       const result = await this.git.tryRun(repo, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', current, commit]);
       const [tree = '', ...conflicts] = result.stdout.split('\0').filter((part) => part !== '');
-      if (result.exitCode !== 0) throw new AppError('CONFLICT', `Les tâches précédentes se contredisent : ${conflicts.join(', ') || result.stderr.trim()}`);
+      if (result.exitCode !== 0)
+        throw new AppError('CONFLICT', `Les tâches précédentes se contredisent : ${conflicts.join(', ') || result.stderr.trim()}`);
       const args = ['commit-tree', tree, '-p', current, '-p', commit, '-m', 'Réunit les tâches précédentes'];
       current = (await this.git.run(repo, args, { identity: true })).trim();
     }
@@ -85,7 +88,10 @@ export class GitWorktreeManager implements IWorktreeManager {
     const result = await this.git.tryRun(repo, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', 'HEAD', commit]);
     if (result.exitCode === 0) return [];
     if (result.exitCode !== 1) throw new AppError('GIT_ERROR', `Vérification des conflits impossible : ${result.stderr.trim()}`);
-    return result.stdout.split('\0').slice(1).filter((name) => name !== '');
+    return result.stdout
+      .split('\0')
+      .slice(1)
+      .filter((name) => name !== '');
   }
 
   async integrate(repo: string, commit: string, message: string): Promise<MergeResult> {
@@ -144,7 +150,7 @@ function parseChanges(names: string, counts: string): FileChange[] {
     const match = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(parts[i] ?? '');
     if (!match) continue;
     // Un renommage laisse le nom vide, suivi de l'ancien puis du nouveau chemin.
-    const name = match[3] ? match[3] : (parts[(i += 2)] ?? '');
+    const name = match[3] || (parts[(i += 2)] ?? '');
     numbers.set(name, [Number(match[1]) || 0, Number(match[2]) || 0]);
   }
   const files: FileChange[] = [];

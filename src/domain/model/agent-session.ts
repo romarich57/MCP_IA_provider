@@ -36,8 +36,6 @@ export interface AgentSession extends AgentTarget {
   instructions: string;
   readOnly: boolean;
   allowCommands: boolean;
-  /** Preuve de l'application de la lecture seule : par le moteur, ou non garantie. */
-  readOnlyGuaranteed: boolean;
   state: AgentState;
   nativeSessionId: string | null;
   fallbacks: AgentTarget[];

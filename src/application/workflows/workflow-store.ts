@@ -42,7 +42,10 @@ export class WorkflowStore {
   }
 
   updateTask(runId: string, taskId: string, change: (task: WorkflowTask) => void): WorkflowTask {
-    return findTask(this.update(runId, (run) => change(findTask(run, taskId))), taskId);
+    return findTask(
+      this.update(runId, (run) => change(findTask(run, taskId))),
+      taskId,
+    );
   }
 
   private publish(run: WorkflowRun): void {
@@ -69,6 +72,17 @@ export function buildTasks(planned: readonly PlannedTask[], definition: Workflow
     }
     ids.add(task.id);
     const steps = Object.fromEntries(taskSteps(definition).map((step) => [step.id, newStep()]));
-    return { ...task, status: 'pending' as const, steps, round: 1, roundBase: 1, coderId: null, reviewerIds: [], issues: [], tested: false, approvedCommit: null };
+    return {
+      ...task,
+      status: 'pending' as const,
+      steps,
+      round: 1,
+      roundBase: 1,
+      coderId: null,
+      reviewerIds: [],
+      issues: [],
+      tested: false,
+      approvedCommit: null,
+    };
   });
 }

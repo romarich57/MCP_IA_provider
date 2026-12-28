@@ -15,10 +15,21 @@ import { streamEvents } from './sse.ts';
 const STATIC_DIR = new URL('../dashboard/', import.meta.url);
 const COOKIE = 'orchestrator_session';
 const MAX_BODY = 1024 * 1024;
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const STATUS: Partial<Record<AppError['code'], 400 | 403 | 404 | 409>> = { NOT_FOUND: 404, PERMISSION_DENIED: 403, APPROVAL_REQUIRED: 403, CONFLICT: 409, INVALID_STATE: 409 };
+const STATUS: Partial<Record<AppError['code'], 400 | 403 | 404 | 409>> = {
+  NOT_FOUND: 404,
+  PERMISSION_DENIED: 403,
+  APPROVAL_REQUIRED: 403,
+  CONFLICT: 409,
+  INVALID_STATE: 409,
+};
 
 export interface HttpOptions {
   services: Services;
@@ -42,11 +53,14 @@ export function createHttpApp({ services, dispatcher, token, port, onShutdown }:
     if (origin && !origins().includes(origin)) return c.text('Origin refusé', 403);
     return next();
   });
-  app.use(bodyLimit({ maxSize: MAX_BODY, onError: (c) => c.json({ error: { code: 'LIMIT_EXCEEDED', message: 'Requête trop grosse' } }, 413) }));
+  app.use(
+    bodyLimit({ maxSize: MAX_BODY, onError: (c) => c.json({ error: { code: 'LIMIT_EXCEEDED', message: 'Requête trop grosse' } }, 413) }),
+  );
 
   const bearer: MiddlewareHandler = async (c, next) => {
     const [scheme, value = ''] = (c.req.header('authorization') ?? '').split(' ');
-    if (scheme !== 'Bearer' || !sameSecret(value, token)) return c.json({ error: { code: 'PERMISSION_DENIED', message: 'Jeton invalide' } }, 401);
+    if (scheme !== 'Bearer' || !sameSecret(value, token))
+      return c.json({ error: { code: 'PERMISSION_DENIED', message: 'Jeton invalide' } }, 401);
     return next();
   };
   const call = async (c: Context, caller: Caller): Promise<Response> => {
@@ -56,7 +70,8 @@ export function createHttpApp({ services, dispatcher, token, port, onShutdown }:
       const input = (await c.req.json().catch(() => ({}))) as unknown;
       return c.json({ result: (await dispatcher.call(method, input, { caller, signal: c.req.raw.signal })) ?? null });
     } catch (error) {
-      if (error instanceof AppError) return c.json({ error: { code: error.code, message: error.message, details: error.details } }, STATUS[error.code] ?? 400);
+      if (error instanceof AppError)
+        return c.json({ error: { code: error.code, message: error.message, details: error.details } }, STATUS[error.code] ?? 400);
       services.logger.error('Appel en échec', { method, error: errorMessage(error) });
       return c.json({ error: { code: 'DAEMON_ERROR', message: 'Erreur interne. Regarde le journal du daemon.' } }, 500);
     }
@@ -71,7 +86,9 @@ export function createHttpApp({ services, dispatcher, token, port, onShutdown }:
   app.post('/ipc/:method', (c) => call(c, 'host'));
 
   app.use('/mcp', bearer);
-  app.all('/mcp', (c) => (services.settings.get().mcpHttp ? handleMcpRequest(c.req.raw, dispatcher) : c.text('MCP par HTTP désactivé dans les réglages', 404)));
+  app.all('/mcp', (c) =>
+    services.settings.get().mcpHttp ? handleMcpRequest(c.req.raw, dispatcher) : c.text('MCP par HTTP désactivé dans les réglages', 404),
+  );
 
   app.get('/auth', (c) => {
     const session = auth.redeem(c.req.query('token') ?? '');
@@ -80,12 +97,13 @@ export function createHttpApp({ services, dispatcher, token, port, onShutdown }:
     return c.redirect('/');
   });
 
-  app.use('/api/*', async (c, next) => {
+  app.use('/api/*', async (c: Context, next) => {
     const session = auth.session(getCookie(c, COOKIE));
     if (!session) return c.json({ error: { code: 'PERMISSION_DENIED', message: 'Session absente ou expirée' } }, 401);
     if (c.req.method !== 'GET') {
       if (!c.req.header('origin')) return c.json({ error: { code: 'PERMISSION_DENIED', message: 'Origin obligatoire' } }, 403);
-      if (!sameSecret(c.req.header('x-csrf-token') ?? '', session.csrf)) return c.json({ error: { code: 'PERMISSION_DENIED', message: 'Jeton CSRF invalide' } }, 403);
+      if (!sameSecret(c.req.header('x-csrf-token') ?? '', session.csrf))
+        return c.json({ error: { code: 'PERMISSION_DENIED', message: 'Jeton CSRF invalide' } }, 403);
     }
     return next();
   });

@@ -29,8 +29,14 @@ async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      host: { type: 'string' }, repo: { type: 'string' }, provider: { type: 'string', multiple: true }, yes: { type: 'boolean' }, long: { type: 'boolean' },
-      'no-open': { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      host: { type: 'string' },
+      repo: { type: 'string' },
+      provider: { type: 'string', multiple: true },
+      yes: { type: 'boolean' },
+      long: { type: 'boolean' },
+      'no-open': { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
     },
   });
   const [command, argument] = positionals;
@@ -47,7 +53,8 @@ async function main(): Promise<void> {
     case 'doctor':
       return (await import('./doctor.ts')).doctor(client, dataDir);
     case 'providers':
-      if (argument !== 'list' && argument !== 'check') throw new AppError('INVALID_INPUT', 'Utilise « providers list » ou « providers check »');
+      if (argument !== 'list' && argument !== 'check')
+        throw new AppError('INVALID_INPUT', 'Utilise « providers list » ou « providers check »');
       return (await import('./doctor.ts')).printProviders(client, argument === 'check');
     case 'start': {
       const info = await client.ensureStarted();
@@ -62,7 +69,11 @@ async function main(): Promise<void> {
     case 'stop':
       return console.log((await client.stop()) ? 'Daemon arrêté' : 'Aucun daemon actif');
     case 'test-live':
-      return (await import('./test-live.ts')).testLive(client, { yes: values.yes ?? false, long: values.long ?? false, providers: values.provider ?? [] });
+      return (await import('./test-live.ts')).testLive(client, {
+        yes: values.yes ?? false,
+        long: values.long ?? false,
+        providers: values.provider ?? [],
+      });
     default:
       throw new AppError('INVALID_INPUT', `Commande inconnue : ${command}. Essaie --help.`);
   }

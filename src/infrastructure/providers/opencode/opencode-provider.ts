@@ -1,4 +1,12 @@
-import type { AgentEvent, AgentProvider, AuthStatus, NativeSessionStatus, ProviderCapabilities, ProviderDetection, TurnRequest } from '../../../domain/ports/provider.ts';
+import type {
+  AgentEvent,
+  AgentProvider,
+  AuthStatus,
+  NativeSessionStatus,
+  ProviderCapabilities,
+  ProviderDetection,
+  TurnRequest,
+} from '../../../domain/ports/provider.ts';
 import type { IProcessManager } from '../../../domain/ports/services.ts';
 import { readVersion } from '../cli-turn.ts';
 import type { OpenCodeServer, OpenCodeSettings } from './opencode-server.ts';
@@ -25,7 +33,8 @@ export class OpenCodeProvider implements AgentProvider {
     abort: async (id: string, cwd: string): Promise<void> => (await this.server.client()).abort(id, cwd),
   };
   readonly interactive = {
-    answer: async (requestId: string, answer: string, cwd: string): Promise<void> => (await this.server.client()).answerQuestion(requestId, answer, cwd),
+    answer: async (requestId: string, answer: string, cwd: string): Promise<void> =>
+      (await this.server.client()).answerQuestion(requestId, answer, cwd),
   };
 
   constructor(
@@ -46,10 +55,20 @@ export class OpenCodeProvider implements AgentProvider {
     const { url, executable } = this.settings();
     if (url) {
       const version = await (await this.server.client()).health().catch(() => null);
-      return { installed: version !== null, version, location: url, detail: version ? 'Serveur externe' : 'Le serveur configuré ne répond pas' };
+      return {
+        installed: version !== null,
+        version,
+        location: url,
+        detail: version ? 'Serveur externe' : 'Le serveur configuré ne répond pas',
+      };
     }
     const version = await readVersion(this.processes, executable);
-    return { installed: version !== null, version, location: version ? executable : null, detail: version ? 'Serveur démarré à la demande' : null };
+    return {
+      installed: version !== null,
+      version,
+      location: version ? executable : null,
+      detail: version ? 'Serveur démarré à la demande' : null,
+    };
   }
 
   private async checkAuth(): Promise<AuthStatus> {

@@ -10,7 +10,11 @@ const OWN_TOOLS = ['spawn_agent', 'send_message', 'run_workflow', 'merge_agent',
 export function permissionRules(readOnly: boolean, allowCommands: boolean): PermissionRule[] {
   const rule = (permission: string, action: PermissionRule['action']): PermissionRule => ({ permission, pattern: '*', action });
   if (readOnly) {
-    return [rule('*', 'deny'), ...['read', 'glob', 'grep', 'list', 'question'].map((name) => rule(name, 'allow')), rule('external_directory', 'deny')];
+    return [
+      rule('*', 'deny'),
+      ...['read', 'glob', 'grep', 'list', 'question'].map((name) => rule(name, 'allow')),
+      rule('external_directory', 'deny'),
+    ];
   }
   return [
     rule('question', 'allow'),
@@ -27,7 +31,11 @@ export async function* runOpenCodeTurn(client: OpenCodeClient, request: TurnRequ
   const signal = AbortSignal.any([request.signal, stream.signal]);
   let sessionId: string | null = request.nativeSessionId;
   try {
-    sessionId ??= await client.createSession(request.cwd, `Orchestrateur ${request.agentId}`, permissionRules(request.readOnly, request.allowCommands));
+    sessionId ??= await client.createSession(
+      request.cwd,
+      `Orchestrateur ${request.agentId}`,
+      permissionRules(request.readOnly, request.allowCommands),
+    );
     const session = sessionId;
     yield { type: 'session', nativeSessionId: session };
     let error: ProviderError | null = null;
@@ -107,7 +115,10 @@ async function readResult(client: OpenCodeClient, session: string, cwd: string):
   const failure = asRecord(asRecord(last?.info)?.error);
   if (failure) return { type: 'failed', error: toError(failure) };
   const parts = Array.isArray(last?.parts) ? last.parts.map(asRecord) : [];
-  const text = parts.filter((part) => part?.type === 'text' && part.synthetic !== true).map((part) => asString(part?.text) ?? '').join('\n');
+  const text = parts
+    .filter((part) => part?.type === 'text' && part.synthetic !== true)
+    .map((part) => asString(part?.text) ?? '')
+    .join('\n');
   return { type: 'completed', text };
 }
 

@@ -1,6 +1,5 @@
 import { accessSync, constants } from 'node:fs';
 import { createServer } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import type { ProviderReport } from '../../application/agents/provider-monitor.ts';
 import { errorMessage } from '../../domain/model/app-error.ts';
@@ -23,7 +22,7 @@ export async function doctor(client: DaemonClient, dataDir: string): Promise<voi
   const node = process.versions.node;
   line(atLeast(node, MIN_NODE) ? 'ok' : 'erreur', 'Node.js', `${node} (minimum ${MIN_NODE.join('.')}, 24 LTS conseillé)`);
   await checkGit();
-  checkStorage(dataDir);
+  await checkStorage(dataDir);
   try {
     const wasRunning = await client.isReady();
     if (!wasRunning) await checkPort();
@@ -48,10 +47,12 @@ async function checkGit(): Promise<void> {
   }
 }
 
-function checkStorage(dataDir: string): void {
+async function checkStorage(dataDir: string): Promise<void> {
   try {
     accessSync(dataDir, constants.R_OK | constants.W_OK);
     line('ok', 'Stockage', dataDir);
+    // Chargé ici seulement : Node 22 affiche un avertissement au premier chargement de SQLite.
+    const { DatabaseSync } = await import('node:sqlite');
     const database = new DatabaseSync(join(dataDir, 'orchestrator.db'));
     const result = database.prepare('PRAGMA quick_check').get() as { quick_check: string };
     database.close();
@@ -68,10 +69,12 @@ function checkPort(port = 3100): Promise<void> {
       line('attention', 'Port', `${port} est occupé : le daemon prendra un autre port`);
       resolve();
     });
-    probe.listen(port, '127.0.0.1', () => probe.close(() => {
-      line('ok', 'Port', `${port} est libre`);
-      resolve();
-    }));
+    probe.listen(port, '127.0.0.1', () =>
+      probe.close(() => {
+        line('ok', 'Port', `${port} est libre`);
+        resolve();
+      }),
+    );
   });
 }
 
@@ -80,9 +83,17 @@ export async function printProviders(client: DaemonClient, refresh: boolean): Pr
   for (const provider of providers) {
     if (!provider.enabled) line('attention', provider.name, 'désactivé dans les réglages');
     else if (!provider.detection.installed) line('attention', provider.name, provider.detection.detail ?? 'non installé');
-    else if (provider.auth.state === 'unauthenticated') line('attention', provider.name, `${provider.detection.version ?? ''}, non connecté. Lance : ${provider.auth.loginCommand}`);
-    else line(provider.auth.state === 'authenticated' ? 'ok' : 'attention', provider.name, `${provider.detection.version ?? ''}, ${provider.auth.detail}`);
-    const missing = Object.entries(provider.capabilities).filter(([, supported]) => !supported).map(([name]) => name.replace('supports', ''));
+    else if (provider.auth.state === 'unauthenticated')
+      line('attention', provider.name, `${provider.detection.version ?? ''}, non connecté. Lance : ${provider.auth.loginCommand}`);
+    else
+      line(
+        provider.auth.state === 'authenticated' ? 'ok' : 'attention',
+        provider.name,
+        `${provider.detection.version ?? ''}, ${provider.auth.detail}`,
+      );
+    const missing = Object.entries(provider.capabilities)
+      .filter(([, supported]) => !supported)
+      .map(([name]) => name.replace('supports', ''));
     if (provider.detection.installed && missing.length > 0) console.log(`${' '.repeat(13)}Non pris en charge : ${missing.join(', ')}`);
   }
 }

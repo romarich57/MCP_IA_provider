@@ -1,6 +1,15 @@
 export const MESSAGE_TYPES = [
-  'TASK', 'QUESTION', 'RESPONSE', 'PROGRESS', 'REVIEW', 'CORRECTION', 'RESULT', 'ERROR', 'BLOCKED',
-  'CANCELLED', 'ACKNOWLEDGEMENT',
+  'TASK',
+  'QUESTION',
+  'RESPONSE',
+  'PROGRESS',
+  'REVIEW',
+  'CORRECTION',
+  'RESULT',
+  'ERROR',
+  'BLOCKED',
+  'CANCELLED',
+  'ACKNOWLEDGEMENT',
 ] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
 

@@ -6,7 +6,8 @@ const MAX_DIFF_BYTES = 100_000;
 
 /** Consigne de relecture liée à un commit précis. Le diff est joint, car un relecteur n'a pas accès à Git. */
 export async function buildReviewTask(task: string, reviewed: AgentSession, worktrees: IWorktreeManager): Promise<string> {
-  if (!reviewed.branch || !reviewed.baseCommit || !reviewed.headCommit) throw new AppError('INVALID_STATE', "Cet agent n'a pas produit de modifications à relire");
+  if (!reviewed.branch || !reviewed.baseCommit || !reviewed.headCommit)
+    throw new AppError('INVALID_STATE', "Cet agent n'a pas produit de modifications à relire");
   if (reviewed.worktreeRemoved) throw new AppError('INVALID_STATE', 'Les modifications de cet agent sont déjà fusionnées');
   const diff = await worktrees.diff(reviewed.cwd, reviewed.baseCommit, { maxBytes: MAX_DIFF_BYTES });
   if (diff.files.length === 0) throw new AppError('INVALID_STATE', "Cet agent n'a rien modifié : il n'y a rien à relire");

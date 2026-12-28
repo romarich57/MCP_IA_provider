@@ -45,11 +45,17 @@ async function main(): Promise<void> {
       process.exit(0);
     }
   };
-  const app = createHttpApp({ services, dispatcher: new ApiDispatcher(services), token, port: () => port, onShutdown: () => void shutdown() });
+  const app = createHttpApp({
+    services,
+    dispatcher: new ApiDispatcher(services),
+    token,
+    port: () => port,
+    onShutdown: () => void shutdown(),
+  });
   const server = createAdaptorServer({ fetch: app.fetch });
   const wanted = Number(process.env.MCP_ORCHESTRATOR_PORT ?? services.settings.get().port);
-  port = await listen(server, wanted).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EADDRINUSE') throw error;
+  port = await listen(server, wanted).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
     services.logger.warn('Port occupé, un port libre est utilisé', { wanted });
     return listen(server, 0);
   });
@@ -60,7 +66,10 @@ async function main(): Promise<void> {
   await services.start();
   writeDaemonInfo(dataDir, { pid: process.pid, port, token, version: services.info.version });
   services.logger.info('Daemon prêt', { port, pid: process.pid });
-  const sweep = (): void => void services.housekeeping.sweep().catch((error: unknown) => services.logger.error('Nettoyage impossible', { error: errorMessage(error) }));
+  const sweep = (): void =>
+    void services.housekeeping
+      .sweep()
+      .catch((error: unknown) => services.logger.error('Nettoyage impossible', { error: errorMessage(error) }));
   sweep();
   setInterval(sweep, SWEEP_MS).unref();
 }
