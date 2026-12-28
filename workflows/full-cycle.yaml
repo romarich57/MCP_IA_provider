@@ -1,0 +1,38 @@
+name: full-cycle
+version: 1
+description: Planifie l'objectif, puis développe, teste, relit et corrige chaque tâche.
+
+execution:
+  maxReviewRounds: 2
+  autoMerge: false
+
+steps:
+  - id: plan
+    action: plan
+    role: planner
+
+  - id: implement
+    action: execute
+    role: coder
+
+  - id: test
+    action: run-tests
+
+  - id: review
+    action: review
+    role: reviewer
+    readOnly: true
+    condition: '!test.failed'
+
+  - id: correct
+    action: correct
+    role: coder
+    condition: review.requiresChanges || test.failed
+    repeatFrom: test
+
+  - id: validate
+    action: validate
+
+  - id: integrate
+    action: merge
+    requiresApproval: true

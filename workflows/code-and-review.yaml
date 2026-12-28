@@ -1,0 +1,34 @@
+name: code-and-review
+version: 1
+description: Développe une tâche, la teste, la fait relire et la corrige.
+
+execution:
+  maxReviewRounds: 2
+  autoMerge: false
+
+steps:
+  - id: implement
+    action: execute
+    role: coder
+
+  - id: test
+    action: run-tests
+
+  - id: review
+    action: review
+    role: reviewer
+    readOnly: true
+    condition: '!test.failed'
+
+  - id: correct
+    action: correct
+    role: coder
+    condition: review.requiresChanges || test.failed
+    repeatFrom: test
+
+  - id: validate
+    action: validate
+
+  - id: integrate
+    action: merge
+    requiresApproval: true
