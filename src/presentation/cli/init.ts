@@ -34,7 +34,9 @@ export async function init(client: DaemonClient, host: string | undefined): Prom
     // Selon la version, OpenCode écrit par défaut dans la configuration globale ou dans celle du projet.
     const help = host === 'opencode' ? await processes.run({ file: target.file, args: ['mcp', 'add', '--help'], timeoutMs: 60_000 }) : null;
     const args =
-      help && (help.stdout + help.stderr).includes('--global') ? [...target.args.slice(0, 3), '--global', ...target.args.slice(3)] : target.args;
+      help && (help.stdout + help.stderr).includes('--global')
+        ? [...target.args.slice(0, 3), '--global', ...target.args.slice(3)]
+        : target.args;
     const result = await processes.run({ file: target.file, args, timeoutMs: 60_000 });
     if (result.exitCode !== 0)
       throw new AppError('PROVIDER_UNAVAILABLE', `${target.file} a refusé l'ajout : ${(result.stderr || result.stdout).trim()}`);
