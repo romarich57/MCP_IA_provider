@@ -138,7 +138,14 @@ describe('orchestration avec les vrais moteurs', () => {
     const before = services.agentStore.list({ workflowId: run.id })[0];
     await services.stop();
     await open();
-    await workflowDone(run.id).toBe('WAITING_APPROVAL');
+    const reason = (): string =>
+      JSON.stringify({
+        run: services.workflowStore.get(run.id),
+        agents: services.agentStore.list({ workflowId: run.id }),
+        messages: services.queue.list({ workflowId: run.id }),
+      });
+    await expect.poll(() => services.workflowStore.get(run.id).state, { timeout: 60_000, interval: 200 }).not.toBe('RUNNING');
+    expect(services.workflowStore.get(run.id).state, reason()).toBe('WAITING_APPROVAL');
     const coders = services.agentStore.list({ workflowId: run.id }).filter((agent) => agent.kind === 'coder');
     expect(coders).toHaveLength(1);
     expect(coders[0]).toMatchObject({ id: before?.id, nativeSessionId: before?.nativeSessionId });

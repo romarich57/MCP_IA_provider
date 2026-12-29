@@ -56,10 +56,8 @@ function readTurn(path: string, body: Json): Turn {
   const start = entries.findLastIndex((entry) => entry.prompt?.includes(RULES) || entry.prompt?.includes('@@mcp'));
   const everything = JSON.stringify(body);
   let prompt = entries[start]?.prompt ?? '';
-  // Tour repris après une coupure : finir la tâche précédente, comme le ferait un vrai modèle.
-  if (prompt.includes('Your previous turn was interrupted')) {
-    prompt = (entries.slice(0, start).findLast((entry) => entry.prompt?.includes('@@'))?.prompt ?? prompt).replace(/@@sleep \d+/, '');
-  }
+  // Tour repris après une coupure : la mission est répétée, sans refaire l'attente.
+  if (prompt.includes('Your previous turn was interrupted')) prompt = prompt.replace(/@@sleep \d+/, '');
   return {
     prompt,
     toolResults: entries.slice(start + 1).filter((entry) => entry.tool).length,

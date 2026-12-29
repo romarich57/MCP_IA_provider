@@ -12,6 +12,8 @@ Utilise l'onglet **Security → Report a vulnerability** du dépôt GitHub. N'ou
 
 **Lecture seule.** Elle est imposée par le moteur : bac à sable `read-only` pour Codex, outils de lecture seuls pour Claude Code, règles de permission pour OpenCode.
 
+**Codex sous Windows.** Si ta configuration ne choisit pas de bac à sable Windows, l'orchestrateur active le mode `unelevated`, sans quoi Codex ne peut rien écrire. Il isole moins bien le réseau que le mode `elevated`, que tu peux choisir dans `~/.codex/config.toml` ; ton choix est alors respecté.
+
 **Commandes.** Aucune commande ne passe par un shell. Une commande de test demande ton accord, une fois par dépôt et par commande exacte. Les agents OpenCode et Claude Code n'ont pas de shell, sauf si tu l'autorises dans leur profil. Les options des CLIs qui désactivent leurs protections ne sont jamais utilisées.
 
 **Fusion.** L'accord porte sur un commit précis : si le code change ensuite, la fusion est refusée. Si ton outil prend en charge l'élicitation MCP, la question t'est posée directement. Sinon, l'orchestrateur se fie au modèle principal quand il dit avoir ton accord. Pour ne pas dépendre de lui, choisis « Seulement ici » dans Réglages.

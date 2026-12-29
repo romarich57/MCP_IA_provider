@@ -176,7 +176,8 @@ export class AgentRunner {
       const diff = agent.branch && agent.baseCommit ? await this.worktrees.diff(agent.cwd, agent.baseCommit, { maxBytes: 1000 }) : null;
       context = buildPortableContext(agent, this.queue.list({ participantId: agent.id }), diff, message.id);
     }
-    const prompt = composePrompt({ agent, message, first, continuation: !first && message.deliveredAt !== null, context });
+    const continuation = !first && message.deliveredAt !== null;
+    const prompt = composePrompt({ agent, message, first: first || (continuation && agent.turns === 0), continuation, context });
     return provider.executor.runTurn({
       agentId: agent.id,
       nativeSessionId: agent.nativeSessionId,

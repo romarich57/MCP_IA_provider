@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { backoffMs, decideFailure } from '../../src/application/agents/failure-policy.ts';
+import { composePrompt } from '../../src/application/agents/prompt-composer.ts';
 import { parseOutcome } from '../../src/application/agents/outcome-parser.ts';
 import { parseCommandLine } from '../../src/application/changes/command-line.ts';
 import { evaluateCondition } from '../../src/application/workflows/condition.ts';
 import { parseWorkflow, taskSteps } from '../../src/application/workflows/definition.ts';
+import type { AgentMessage } from '../../src/domain/model/agent-message.ts';
+import type { AgentSession } from '../../src/domain/model/agent-session.ts';
 import { AGENT_STATES, assertTransition, canTransition } from '../../src/domain/model/agent-state.ts';
 import { classifyProviderError, type ProviderErrorCode } from '../../src/domain/model/provider-error.ts';
 import { parseResetTime } from '../../src/domain/model/reset-time.ts';
@@ -160,5 +163,14 @@ describe('heure de reprise d’un quota', () => {
       action: 'wait',
       until: 9000,
     });
+  });
+});
+
+describe('reprise d’un tour coupé', () => {
+  it('répète toute la mission : la session a pu être créée sans l’avoir reçue', () => {
+    const agent = { name: 'Développeur', kind: 'coder', instructions: 'CONSIGNES' } as AgentSession;
+    const message = { type: 'TASK', content: 'MISSION' } as AgentMessage;
+    const prompt = composePrompt({ agent, message, first: true, continuation: true, context: null });
+    for (const text of ['CONSIGNES', 'interrupted', 'MISSION', '## Rules for this turn']) expect(prompt).toContain(text);
   });
 });

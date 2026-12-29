@@ -1,6 +1,6 @@
 # État du MVP (0.1.0)
 
-Vérifié le 29 décembre 2026 sous Linux, avec Node.js 22.24, codex-cli 0.180.0, Claude Code 2.1.358 et OpenCode 1.19.6.
+Vérifié le 29 décembre 2026. La CI lance tous les tests sous Linux, macOS et Windows ; seul celui du navigateur tourne sous Linux uniquement. Versions relevées sous Linux : Node.js 22.24, codex-cli 0.180.0, Claude Code 2.1.358 et OpenCode 1.19.6.
 
 ## Niveaux de preuve
 
@@ -47,18 +47,15 @@ La consommation des moteurs s'ajoute à ces chiffres.
 ## Non fait ou non vérifié
 
 - Antigravity : configuration fournie d'après sa documentation, jamais lancée.
-- Les vrais moteurs sous macOS et Windows. La CI y lance les autres tests.
 - Pas de clé API dans le trousseau du système : l'orchestrateur n'en a pas besoin, chaque moteur gère les siennes.
 - Codex et Claude Code ne donnent pas la liste de leurs modèles : le nom est à saisir.
-- L'heure de réinitialisation d'un quota n'est pas lue : l'attente est fixe, 30 minutes par défaut.
+- L'heure de reprise d'un quota est lue quand Codex ou Claude Code l'annonce. Ces messages ont été reproduits dans les tests, pas observés sur un vrai compte. Sinon, l'attente est fixe : 30 minutes par défaut.
 - Codex a ses propres outils `spawn_agent`. En cas de confusion, demande explicitement « avec l'orchestrateur ».
 - Rien n'est publié sur npm ni sur le MCP Registry.
 
 ## Suite proposée
 
 1. Lancer `test-live` avec de vrais comptes et ajuster les consignes selon les résultats.
-2. Tester les vrais moteurs sous macOS et Windows.
-3. Lire l'heure de réinitialisation des quotas quand un moteur la donne.
-4. Utiliser les tâches MCP pour que Claude Code reçoive le résultat sans rappeler `wait_for_agent`.
-5. Proposer un bac à sable pour les tests.
-6. Publier sur npm, puis sur le MCP Registry.
+2. Utiliser les tâches MCP pour que Claude Code reçoive le résultat sans rappeler `wait_for_agent`.
+3. Proposer un bac à sable pour les tests.
+4. Publier sur npm, puis sur le MCP Registry.
