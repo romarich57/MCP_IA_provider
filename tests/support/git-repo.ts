@@ -24,6 +24,12 @@ export function createRepo(files: Record<string, string> = { 'README.md': '# Tes
   return repo;
 }
 
+/** Un dossier temporaire encore verrouillé par Windows ne doit pas faire échouer un test réussi. */
 export function removeDir(path: string): void {
-  rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    if (process.platform !== 'win32') throw error;
+    console.warn(`Dossier temporaire conservé : ${String(error)}`);
+  }
 }

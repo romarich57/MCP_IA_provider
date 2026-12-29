@@ -5,6 +5,7 @@ import type { AgentSession } from '../../src/domain/model/agent-session.ts';
 import { createServices, type Services } from '../../src/bootstrap/services.ts';
 import { isolateEngines } from '../support/engine-env.ts';
 import { startFakeLlm, type FakeLlm } from '../support/fake-llm.ts';
+import { enginePids, leftoverEngines } from '../support/leftovers.ts';
 import { createRepo, removeDir, tempDir } from '../support/git-repo.ts';
 
 let llm: FakeLlm;
@@ -12,6 +13,8 @@ let services: Services;
 let repo: string;
 let codexHome: string;
 const dataDir = tempDir('orchestrator-data-');
+
+const before = enginePids();
 
 beforeAll(async () => {
   llm = await startFakeLlm();
@@ -26,6 +29,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await services.stop();
+  expect(await leftoverEngines(before)).toEqual([]);
   await llm.close();
   for (const path of [dataDir, repo, codexHome]) removeDir(path);
 });

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServices, type Services } from '../../src/bootstrap/services.ts';
 import { isolateEngines } from '../support/engine-env.ts';
 import { startFakeLlm, type FakeLlm } from '../support/fake-llm.ts';
+import { enginePids, leftoverEngines } from '../support/leftovers.ts';
 import { createRepo, git, removeDir, tempDir } from '../support/git-repo.ts';
 
 let llm: FakeLlm;
@@ -17,6 +18,8 @@ async function open(): Promise<void> {
   services = createServices({ dataDir });
   await services.start();
 }
+
+const before = enginePids();
 
 beforeAll(async () => {
   llm = await startFakeLlm();
@@ -40,6 +43,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await services.stop();
+  expect(await leftoverEngines(before)).toEqual([]);
   await llm.close();
   for (const path of [dataDir, repo, codexHome]) removeDir(path);
 });
