@@ -4,11 +4,11 @@ import { AppError } from '../../domain/model/app-error.ts';
 
 /** Vérifie que `target` reste dans `root`, liens symboliques résolus. */
 export function assertInside(root: string, target: string): string {
-  const base = realpathSync(root);
+  const base = realpathSync.native(root);
   const candidate = resolve(base, target);
   let real = candidate;
   try {
-    real = realpathSync(candidate);
+    real = realpathSync.native(candidate);
   } catch {
     // Le fichier peut avoir été supprimé : le chemin calculé suffit alors.
   }

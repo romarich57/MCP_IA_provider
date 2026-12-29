@@ -20,7 +20,7 @@ export class GitWorktreeManager implements IWorktreeManager {
     const result = await this.git.tryRun(path, ['rev-parse', '--show-toplevel']);
     if (result.exitCode !== 0)
       throw new AppError('GIT_ERROR', `${path} n'est pas un dépôt Git. Lance « git init » puis fais un premier commit.`);
-    return realpathSync(result.stdout.trim());
+    return realpathSync.native(result.stdout.trim());
   }
 
   async headCommit(path: string): Promise<string> {
@@ -139,7 +139,7 @@ export class GitWorktreeManager implements IWorktreeManager {
     const key = `${basename(repo).replace(/[^\w.-]/g, '_')}-${createHash('sha256').update(repo).digest('hex').slice(0, 8)}`;
     const folder = join(this.root(), key);
     mkdirSync(folder, { recursive: true });
-    return join(realpathSync(folder), agentId);
+    return join(realpathSync.native(folder), agentId);
   }
 }
 

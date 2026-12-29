@@ -80,10 +80,8 @@ describe('accès HTTP local', () => {
     const headers = { cookie, origin: origin(), 'x-csrf-token': csrf };
     for (const method of ['system.health', 'settings.get', 'providers.list'])
       expect((await send(`/api/${method}`, headers, 'POST', '{}')).body).not.toContain(token);
-    expect(
-      (await send('/api/agents.spawn', { ...headers, 'content-length': String(2 * 1024 * 1024) }, 'POST', 'x'.repeat(2 * 1024 * 1024)))
-        .status,
-    ).toBe(413);
+    // La taille annoncée suffit au refus. Envoyer le corps ferait échouer l'écriture quand le serveur ferme.
+    expect((await send('/api/agents.spawn', { ...headers, 'content-length': String(2 * 1024 * 1024) }, 'POST')).status).toBe(413);
   });
 });
 

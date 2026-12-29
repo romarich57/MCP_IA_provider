@@ -63,7 +63,7 @@ function readTurn(path: string, body: Json): Turn {
   return {
     prompt,
     toolResults: entries.slice(start + 1).filter((entry) => entry.tool).length,
-    cwd: /(?:working directory|<cwd>):?\s*([^\s<"\\]+)/i.exec(everything)?.[1] ?? '',
+    cwd: (/(?:working directory|<cwd>):?\s*((?:[^\s<"\\]|\\\\)+)/i.exec(everything)?.[1] ?? '').replaceAll('\\\\', '\\'),
     tools: (body.tools ?? []).flatMap((tool: Json) =>
       // Codex range les outils MCP dans des espaces de noms.
       tool.type === 'namespace'
@@ -119,7 +119,9 @@ function toolCall(action: Action, turn: Turn): { name: string; input: Json } {
       input: {
         cmd:
           action.tool === 'write'
-            ? `printf '%s\\n' '${action.content}' > '${action.path}'`
+            ? process.platform === 'win32'
+              ? `[IO.File]::WriteAllText("$PWD\\${action.path}", '${action.content}' + [char]10)`
+              : `printf '%s\\n' '${action.content}' > '${action.path}'`
             : action.tool === 'bash'
               ? action.command
               : 'true',
