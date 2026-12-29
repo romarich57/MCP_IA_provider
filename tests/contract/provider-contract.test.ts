@@ -63,6 +63,20 @@ describe('erreurs des flux', () => {
   });
 });
 
+describe('heure de reprise donnée par Claude Code', () => {
+  it('reprend resetsAt seulement après un refus', () => {
+    for (const [status, resetAt] of [
+      ['rejected', 1_800_000_000_000],
+      ['allowed_warning', undefined],
+    ] as const) {
+      const translate = createClaudeTranslator();
+      expect(translate({ type: 'rate_limit_event', rate_limit_info: { status, resetsAt: 1_800_000_000 } })).toEqual([]);
+      const [event] = translate({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your session limit" });
+      expect(event?.type === 'failed' && event.error.resetAt).toBe(resetAt);
+    }
+  });
+});
+
 describe('arguments des CLIs', () => {
   const codex = new CodexProvider(processes, () => 'codex');
   const claude = new ClaudeProvider(processes, () => 'claude');

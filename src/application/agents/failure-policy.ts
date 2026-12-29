@@ -28,7 +28,10 @@ export function backoffMs(attempts: number, random: () => number = Math.random):
 
 export function decideFailure(input: FailureInput): FailureDecision {
   const { error, attempts, maxRetries, fallbacks, quotaRetryMs, now } = input;
-  if (isRetryable(error.code) && attempts < maxRetries) return { action: 'retry', delayMs: backoffMs(attempts, input.random) };
+  // Réessayer avant l'heure annoncée ne ferait qu'échouer de nouveau.
+  const announced = error.resetAt !== undefined && isWaitable(error.code);
+  if (isRetryable(error.code) && attempts < maxRetries && !announced)
+    return { action: 'retry', delayMs: backoffMs(attempts, input.random) };
   const [target, ...remaining] = fallbacks;
   // Un refus de permission ne se contourne pas en changeant de moteur.
   if (target && error.code !== 'PERMISSION_DENIED') return { action: 'fallback', target, remaining };

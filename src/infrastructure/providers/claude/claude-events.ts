@@ -1,10 +1,18 @@
-import { classifyProviderError } from '../../../domain/model/provider-error.ts';
+import { classifyProviderError, isWaitable } from '../../../domain/model/provider-error.ts';
 import type { AgentEvent } from '../../../domain/ports/provider.ts';
 import { asRecord, asString, firstLine, type JsonRecord } from '../cli-turn.ts';
 
 /** Traduit le flux `claude -p --output-format stream-json`. */
 export function createClaudeTranslator(): (line: JsonRecord) => AgentEvent[] {
+  let resetAt: number | undefined;
   return (line) => {
+    if (line.type === 'rate_limit_event') {
+      const info = asRecord(line.rate_limit_info);
+      // Accepte secondes et millisecondes. Les autres statuts sont de simples avertissements.
+      if (info?.status === 'rejected' && typeof info.resetsAt === 'number')
+        resetAt = info.resetsAt < 1e12 ? info.resetsAt * 1000 : info.resetsAt;
+      return [];
+    }
     if (line.type === 'system') return translateSystem(line);
     if (line.type === 'assistant') return translateAssistant(line);
     if (line.type !== 'result') return [];
@@ -13,7 +21,8 @@ export function createClaudeTranslator(): (line: JsonRecord) => AgentEvent[] {
     if (line.is_error === true || line.subtype !== 'success') {
       const errors = Array.isArray(line.errors) ? line.errors.join(' ') : '';
       const status = typeof line.api_error_status === 'number' ? `${line.api_error_status} ` : '';
-      return [{ type: 'failed', error: classifyProviderError(`${status}${text || errors || String(line.subtype)}`) }];
+      const error = classifyProviderError(`${status}${text || errors || String(line.subtype)}`);
+      return [{ type: 'failed', error: isWaitable(error.code) && resetAt !== undefined ? { ...error, resetAt } : error }];
     }
     return [{ type: 'completed', text }];
   };

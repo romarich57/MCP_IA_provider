@@ -6,6 +6,7 @@ import { evaluateCondition } from '../../src/application/workflows/condition.ts'
 import { parseWorkflow, taskSteps } from '../../src/application/workflows/definition.ts';
 import { AGENT_STATES, assertTransition, canTransition } from '../../src/domain/model/agent-state.ts';
 import { classifyProviderError, type ProviderErrorCode } from '../../src/domain/model/provider-error.ts';
+import { parseResetTime } from '../../src/domain/model/reset-time.ts';
 import { redact } from '../../src/domain/model/redact.ts';
 
 describe('machine à états', () => {
@@ -131,5 +132,33 @@ describe('masquage des secrets', () => {
   });
   it('garde le texte normal', () => {
     expect(redact('La fonction token() renvoie 3')).toBe('La fonction token() renvoie 3');
+  });
+});
+
+describe('heure de reprise d’un quota', () => {
+  const now = new Date(2026, 11, 29, 14, 0).getTime();
+  const at = (...parts: [number, number, number, number, number]): number => new Date(...parts).getTime() + 60_000;
+  it.each<[string, number]>([
+    ["You've hit your usage limit. Try again at 3:45 PM.", at(2026, 11, 29, 15, 45)],
+    ["You've hit your usage limit or try again at Jan 2nd, 2027 9:05 AM.", at(2027, 0, 2, 9, 5)],
+    ["You've hit your session limit · resets 1pm (Europe/Paris)", at(2026, 11, 30, 13, 0)],
+    ["You've hit your weekly limit · resets Jan 3 at 10am", at(2027, 0, 3, 10, 0)],
+    ['Rate limit reached. Try again in 1 hour 30 minutes', now + 5_400_000 + 60_000],
+    ['Please try again in 12.5s.', now + 12_500 + 60_000],
+  ])('%s', (message, expected) => {
+    expect(parseResetTime(message, now)).toBe(expected);
+  });
+  it.each(['quota exceeded', 'resets 5', 'Try again at 27:00', 'try again in 400 days', 'Try again in a moment'])(
+    'ne devine pas : %s',
+    (message) => {
+      expect(parseResetTime(message, now)).toBeUndefined();
+    },
+  );
+  it('attend jusqu’à l’heure annoncée au lieu de réessayer', () => {
+    const error = { code: 'RATE_LIMIT', message: '', resetAt: 9000 } as const;
+    expect(decideFailure({ error, attempts: 1, maxRetries: 3, fallbacks: [], quotaRetryMs: 1, now: 5000 })).toEqual({
+      action: 'wait',
+      until: 9000,
+    });
   });
 });
