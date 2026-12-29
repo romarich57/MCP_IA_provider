@@ -4,6 +4,7 @@ import { ClaudeProvider } from '../../src/infrastructure/providers/claude/claude
 import { createClaudeTranslator } from '../../src/infrastructure/providers/claude/claude-events.ts';
 import { CodexProvider } from '../../src/infrastructure/providers/codex/codex-provider.ts';
 import { createCodexTranslator } from '../../src/infrastructure/providers/codex/codex-events.ts';
+import { choosesWindowsSandbox, windowsSandboxArgs } from '../../src/infrastructure/providers/codex/windows-sandbox.ts';
 import { permissionRules } from '../../src/infrastructure/providers/opencode/opencode-turn.ts';
 import { NodeProcessManager } from '../../src/infrastructure/processes/process-manager.ts';
 
@@ -102,5 +103,15 @@ describe('arguments des CLIs', () => {
       /mcp_servers\.orchestrator\.enabled=false.*resume --json abc -$/,
     );
     expect(claude.buildArgs(request({ nativeSessionId: 'abc' })).join(' ')).toContain('--resume abc');
+  });
+});
+
+describe('bac à sable Windows de Codex', () => {
+  it('est activé seulement sous Windows, et jamais contre un choix existant', () => {
+    expect(windowsSandboxArgs('linux')).toEqual([]);
+    expect(windowsSandboxArgs('win32', { CODEX_HOME: '/absent' })).toEqual(['--config', 'windows.sandbox="unelevated"']);
+    expect(choosesWindowsSandbox('model = "x"\n[windows]\nsandbox = "elevated"\n')).toBe(true);
+    expect(choosesWindowsSandbox('windows.sandbox = "elevated"')).toBe(true);
+    expect(choosesWindowsSandbox('[autre]\nsandbox = "x"\n[windows]\nx = 1\n# sandbox = "elevated"')).toBe(false);
   });
 });

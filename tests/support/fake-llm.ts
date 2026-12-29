@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
  */
 export interface FakeLlm {
   url: string;
-  requests: { path: string; tools: string[]; prompt: string }[];
+  requests: { path: string; tools: string[]; prompt: string; outputs: string[] }[];
   close(): Promise<void>;
 }
 
@@ -232,6 +232,11 @@ function send(response: ServerResponse, path: string, body: Json, reply: Reply, 
   response.end();
 }
 
+/** Résultats d'outils, pour comprendre un échec. */
+function outputsOf(body: Json): string[] {
+  return (body.input ?? []).filter((item: Json) => item.type === 'function_call_output').map((item: Json) => JSON.stringify(item.output));
+}
+
 async function handle(request: IncomingMessage, response: ServerResponse, requests: FakeLlm['requests']): Promise<void> {
   let raw = '';
   for await (const chunk of request) raw += String(chunk);
@@ -243,7 +248,7 @@ async function handle(request: IncomingMessage, response: ServerResponse, reques
   }
   const body = JSON.parse(raw) as Json;
   const turn = readTurn(path, body);
-  if (turn.prompt) requests.push({ path, tools: turn.tools, prompt: turn.prompt });
+  if (turn.prompt) requests.push({ path, tools: turn.tools, prompt: turn.prompt, outputs: outputsOf(body) });
   const failure = /@@http (\d+) (.+)/.exec(turn.prompt);
   if (failure) {
     response.writeHead(Number(failure[1]), { 'content-type': 'application/json' });

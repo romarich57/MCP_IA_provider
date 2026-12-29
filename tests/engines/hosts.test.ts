@@ -93,7 +93,10 @@ describe('vrais harnais comme pilotes, modèle factice', () => {
       ),
     );
     const result = await run('codex', ['exec', '--json', '-'], prompt('claude', '@@write par-codex.txt x'));
-    expect(await spawned('@@write par-codex.txt x'), `${result.stdout}\n${result.stderr}`.slice(-3000)).toMatchObject({
+    expect(
+      await spawned('@@write par-codex.txt x'),
+      `${llm.requests.at(-1)?.tools.join()}\n${result.stdout}\n${result.stderr}`.slice(-3000),
+    ).toMatchObject({
       state: 'COMPLETED',
       provider: 'claude',
       hasChanges: true,

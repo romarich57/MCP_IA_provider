@@ -51,6 +51,7 @@ describe.each(['opencode', 'codex', 'claude'])('moteur réel %s, modèle factice
     coder = await spawn(provider, '@@write hello.txt bonjour');
     expect(coder.lastError).toBeNull();
     expect(coder.state).toBe('COMPLETED');
+    expect(existsSync(join(coder.cwd, 'hello.txt')), JSON.stringify(llm.requests.at(-1)?.outputs)).toBe(true);
     expect(readFileSync(join(coder.cwd, 'hello.txt'), 'utf8')).toBe('bonjour\n');
     expect(existsSync(join(repo, 'hello.txt'))).toBe(false);
     expect(coder.headCommit).not.toBe(coder.baseCommit);

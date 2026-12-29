@@ -9,6 +9,7 @@ import type {
 import type { IProcessManager } from '../../../domain/ports/services.ts';
 import { asRecord, asString, readVersion, runCliTurn } from '../cli-turn.ts';
 import { createCodexTranslator } from './codex-events.ts';
+import { windowsSandboxArgs } from './windows-sandbox.ts';
 
 /** Reconnaît l'orchestrateur, installé par npm ou lancé depuis ses sources. */
 const OWN_SERVER = /mcp-agent-orchestrator|presentation[\\/]+cli[\\/]+main\.js/;
@@ -38,7 +39,7 @@ export class CodexProvider implements AgentProvider {
   buildArgs(request: TurnRequest, disabledServers: readonly string[] = []): string[] {
     const args = ['exec', '--sandbox', request.readOnly ? 'read-only' : 'workspace-write', '--cd', request.cwd];
     // Personne ne peut répondre à une demande d'approbation : le bac à sable refuse au lieu d'attendre.
-    args.push('--config', 'approval_policy="never"');
+    args.push('--config', 'approval_policy="never"', ...windowsSandboxArgs());
     // Codex refuse cette option à la reprise : la session garde le choix fait à sa création.
     if (!request.nativeSessionId) args.push('--no-subagents');
     for (const name of disabledServers) args.push('--config', `mcp_servers.${name}.enabled=false`);
