@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const ENGINES = /opencode|codex|claude/i;
+/** Codex met à jour son catalogue de plugins par un `git fetch` détaché, qui se termine seul. */
+const OTHER_TOOLS = /powershell|vitest|^\d+ "?(?:[^"]*[\\/])?git(?:\.exe)?"? /i;
 
 function list(): string[] {
   const output =
@@ -31,7 +33,7 @@ export function enginePids(): Set<string> {
 export async function leftoverEngines(before: Set<string>): Promise<string[]> {
   let left: string[] = [];
   for (let attempt = 0; attempt < 10; attempt++) {
-    left = list().filter((line) => ENGINES.test(line) && !/powershell|vitest/i.test(line) && !before.has(line.split(' ', 1)[0] ?? ''));
+    left = list().filter((line) => ENGINES.test(line) && !OTHER_TOOLS.test(line) && !before.has(line.split(' ', 1)[0] ?? ''));
     if (left.length === 0) break;
     await delay(500);
   }
